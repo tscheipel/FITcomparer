@@ -12,12 +12,59 @@
 // eine Anzahl von Punkten. Die Kurve reisst ab
 //   - bei einer Luecke ueber maxGap Sekunden,
 //   - an einer Timer-Pause,
-//   - an einem Punkt ohne Wert (fehlend ist nicht 0 W; eine gemessene 0 dagegen zaehlt).
+//   - an einem Aussetzer (Punkt ohne Wert) ueber DROPOUT_BRIDGE_SECONDS. Fehlend ist nicht 0 W; eine
+//     gemessene 0 dagegen zaehlt. Kuerzere Aussetzer werden wie ein fehlender Punkt bei Smart Recording
+//     behandelt: der letzte Wert gilt weiter. Sonst druecke eine einzige verlorene Sekunde in der letzten
+//     Minute P60 um rund 10 W.
 // Kein Mittelungsfenster reicht ueber einen solchen Abriss.
 
 // Smart Recording schreibt bei gleichmaessiger Last nur alle paar Sekunden; erst laengere Abstaende
 // gelten als Luecke.
 export const DEFAULT_MAX_GAP_SECONDS = 10;
+export const DROPOUT_BRIDGE_SECONDS = 5;
+
+const hasValue = (value) => typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Aussetzer: zusammenhaengende Punkte ohne Wert fuer key, zwischen gemessenen Punkten.
+ * seconds reicht vom ersten fehlenden bis zum naechsten gemessenen Punkt. Aussetzer am Anfang oder
+ * Ende der Aufzeichnung haben keinen Nachfolger und gelten als offen (seconds = Infinity).
+ */
+export function findDropouts(samples, key, { from = -Infinity, to = Infinity } = {}) {
+  const dropouts = [];
+  let first = null;
+  for (let index = 0; index <= samples.length; index++) {
+    const sample = samples[index];
+    if (sample && !hasValue(sample[key])) {
+      first ??= index;
+      continue;
+    }
+    if (first !== null) {
+      const start = samples[first].t;
+      const seconds = sample && first > 0 ? sample.t - start : Infinity;
+      if (start >= from && start <= to) {
+        dropouts.push({ start, seconds, first, last: index - 1 });
+      }
+      first = null;
+    }
+  }
+  return dropouts;
+}
+
+// Kurze Aussetzer entfernen, damit der letzte Wert ueber sie hinweg gilt.
+function bridgeShortDropouts(samples, key) {
+  const bridged = findDropouts(samples, key).filter((dropout) => dropout.seconds <= DROPOUT_BRIDGE_SECONDS);
+  if (!bridged.length) {
+    return samples;
+  }
+  const skip = new Set();
+  for (const dropout of bridged) {
+    for (let index = dropout.first; index <= dropout.last; index++) {
+      skip.add(index);
+    }
+  }
+  return samples.filter((sample, index) => !skip.has(index));
+}
 
 /** Typischer Abstand der Messpunkte (Median der positiven Abstaende bis maxGap), sonst 1 s. */
 function nominalStep(samples, maxGap) {
@@ -44,8 +91,9 @@ function pauseStartsIn(pauses, from, to) {
  * Abschnitt: { start, end, times, values, cumulative } mit times[k] Beginn des k-ten Intervalls,
  * times[n] Ende des Abschnitts, cumulative[k] Integral bis times[k].
  */
-export function buildSegments(samples, key, { from = -Infinity, to = Infinity, pauses = [], maxGap = DEFAULT_MAX_GAP_SECONDS } = {}) {
-  const step = nominalStep(samples, maxGap);
+export function buildSegments(rawSamples, key, { from = -Infinity, to = Infinity, pauses = [], maxGap = DEFAULT_MAX_GAP_SECONDS } = {}) {
+  const step = nominalStep(rawSamples, maxGap);
+  const samples = bridgeShortDropouts(rawSamples, key);
   const segments = [];
   let current = null;
 
@@ -231,6 +279,40 @@ export function resampleSeconds(samples, key = 'power', options = {}) {
     }
   }
   return { start, values };
+}
+
+// Gurt-Artefakte: ueber 230 bpm, oder mehr als 25 bpm Sprung gegenueber dem letzten plausiblen Wert.
+// Liegt dieser weiter zurueck, kommen je weiterer Sekunde 3 bpm dazu (so schnell steigt oder faellt
+// die HF auch im Sprint kaum). Ein Artefakt-Plateau bleibt so verworfen, statt nach wenigen Sekunden
+// als "langsame" Aenderung durchzurutschen.
+export const HEART_RATE_MAX_PLAUSIBLE = 230;
+export const HEART_RATE_MAX_JUMP = 25;
+export const HEART_RATE_MAX_DRIFT_PER_SECOND = 3;
+
+/**
+ * Herzfrequenz ohne unplausible Werte: Liefert die Messpunkte mit heartRate = null fuer verworfene
+ * Werte und deren Anzahl. Verglichen wird mit dem letzten angenommenen Wert, damit auch ein
+ * Artefakt-Plateau verworfen bleibt, bis die Kurve wieder dort anschliesst.
+ */
+export function filterHeartRate(samples) {
+  let last = null;
+  let rejected = 0;
+  const filtered = samples.map((sample) => {
+    const value = sample.heartRate;
+    if (!hasValue(value)) {
+      return sample;
+    }
+    const tooHigh = value > HEART_RATE_MAX_PLAUSIBLE;
+    const tooFast = last !== null && sample.t > last.t
+      && Math.abs(value - last.value) > HEART_RATE_MAX_JUMP + HEART_RATE_MAX_DRIFT_PER_SECOND * (sample.t - last.t - 1);
+    if (tooHigh || tooFast || value <= 0) {
+      rejected++;
+      return { ...sample, heartRate: null };
+    }
+    last = { t: sample.t, value };
+    return sample;
+  });
+  return { samples: filtered, rejected };
 }
 
 /** Datenluecken (Abstand > maxGap) und Pausen innerhalb [from, to]. */

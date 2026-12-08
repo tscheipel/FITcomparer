@@ -8,7 +8,7 @@
 // Ergebnismodell je Teilnehmer: Messwerte aus dem Testfenster, nominelle und gemessene
 // Leistungsbasis mit allen Modellen, und der Export. Rein, ohne Oberflaeche.
 
-import { bestRollingMean, maxOver } from './power-analysis.js?v=18';
+import { DROPOUT_BRIDGE_SECONDS, bestRollingMean, filterHeartRate, findDropouts, maxOver } from './power-analysis.js?v=19';
 import {
   DEFAULT_FTP20_FACTOR,
   DEFAULT_FTP_FACTOR,
@@ -20,8 +20,8 @@ import {
   mapNominal,
   modelSpread,
   perKg,
-} from './models.js?v=18';
-import { completedStages, rampRate, testDuration, validateProtocol, validateWeight } from './protocol.js?v=18';
+} from './models.js?v=19';
+import { completedStages, rampRate, testDuration, validateProtocol, validateWeight } from './protocol.js?v=19';
 
 /** Die Herzfrequenz laeuft der Leistung nach; ihre Spitze liegt oft kurz nach dem Abbruch. */
 export const HEART_RATE_AFTER_SECONDS = 60;
@@ -43,6 +43,12 @@ export function measureActivity(activity, { testStart, testEnd } = {}) {
   const deviceMax = (activity.laps ?? [])
     .filter((lap) => Number.isFinite(lap.maxPower) && lap.end > from && lap.start < to)
     .reduce((best, lap) => Math.max(best ?? -Infinity, lap.maxPower), null);
+  // HFmax nur aus plausiblen Werten; die Diagramme zeigen weiter die Rohwerte.
+  const heartRateTo = hasWindow ? to + HEART_RATE_AFTER_SECONDS : to;
+  const heartRate = filterHeartRate(records);
+  const heartRateRejected = heartRate.samples
+    .filter((sample, index) => sample.t >= from && sample.t <= heartRateTo && sample.heartRate === null && Number.isFinite(records[index].heartRate))
+    .length;
   return {
     window: hasWindow ? { start: testStart, end: testEnd } : null,
     duration: hasWindow ? testEnd - testStart : null,
@@ -53,8 +59,25 @@ export function measureActivity(activity, { testStart, testEnd } = {}) {
     p300: bestRollingMean(records, 300, options),
     maxPower: maxOver(records, 'power', from, to),
     deviceMaxPower: deviceMax,
-    maxHeartRate: maxOver(records, 'heartRate', from, hasWindow ? to + HEART_RATE_AFTER_SECONDS : to),
+    maxHeartRate: maxOver(heartRate.samples, 'heartRate', from, heartRateTo),
+    heartRateRejected,
     maxCadence: maxOver(records, 'cadence', from, to),
+    powerDropouts: has('power') ? summarizeDropouts(findDropouts(records, 'power', { from, to })) : null,
+    heartRateDropouts: has('heartRate') ? summarizeDropouts(findDropouts(records, 'heartRate', { from, to })) : null,
+  };
+}
+
+/** Anzahl, Gesamtdauer und laengster Aussetzer (s); null ohne Aussetzer. */
+function summarizeDropouts(dropouts) {
+  if (!dropouts.length) {
+    return null;
+  }
+  const known = dropouts.map((dropout) => dropout.seconds).filter(Number.isFinite);
+  return {
+    count: dropouts.length,
+    totalSeconds: known.reduce((sum, seconds) => sum + seconds, 0),
+    longestSeconds: known.length ? Math.max(...known) : null,
+    bridged: known.filter((seconds) => seconds <= DROPOUT_BRIDGE_SECONDS).length,
   };
 }
 
@@ -126,6 +149,28 @@ export function evaluateParticipant(inputs, measured, factors) {
   }
   if (measured && measured.hasPower && p60 === null) {
     warnings.push({ key: 'warn.noP60' });
+  }
+  const dropoutParams = (summary) => ({
+    count: summary.count,
+    total: Math.round(summary.totalSeconds),
+    longest: Math.round(summary.longestSeconds ?? 0),
+    bridgeSeconds: DROPOUT_BRIDGE_SECONDS,
+  });
+  if (measured?.powerDropouts) {
+    const summary = measured.powerDropouts;
+    // Alle kurz und ueberbrueckt: nur zur Information. Laengere druecken P60/P300 moeglicherweise.
+    const allBridged = summary.bridged === summary.count;
+    warnings.push({
+      key: allBridged ? 'warn.powerDropoutsBridged' : 'warn.powerDropouts',
+      params: dropoutParams(summary),
+      ...(allBridged ? { level: 'info' } : {}),
+    });
+  }
+  if (measured?.heartRateDropouts) {
+    warnings.push({ key: 'info.heartRateDropouts', params: dropoutParams(measured.heartRateDropouts), level: 'info' });
+  }
+  if (measured?.heartRateRejected) {
+    warnings.push({ key: 'info.heartRateRejected', params: { count: measured.heartRateRejected }, level: 'info' });
   }
 
   return {

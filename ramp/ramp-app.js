@@ -10,14 +10,14 @@
 // models.js, protocol.js, power-analysis.js, detect.js und result.js.
 
 import { gunzipSync, unzipSync } from 'https://esm.sh/fflate@0.8.2';
-import { initTooltips, registerHelp } from '../tooltips.js?v=18';
-import { COMPLETE_TOLERANCE_SECONDS, DEFAULT_PROTOCOL, MIN_ATTEMPT_SECONDS, detectProtocol, lastStageFromWindow } from './detect.js?v=18';
-import { readRampActivity } from './fit-decode.js?v=18';
-import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=18';
-import { trailingMeanSeries } from './power-analysis.js?v=18';
-import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=18';
-import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=18';
-import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=18';
+import { initTooltips, registerHelp } from '../tooltips.js?v=19';
+import { COMPLETE_TOLERANCE_SECONDS, DEFAULT_PROTOCOL, MIN_ATTEMPT_SECONDS, detectProtocol, lastStageFromWindow } from './detect.js?v=19';
+import { readRampActivity } from './fit-decode.js?v=19';
+import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=19';
+import { trailingMeanSeries } from './power-analysis.js?v=19';
+import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=19';
+import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=19';
+import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=19';
 
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') ?? 'dev';
 const TRACK_COLORS = ['#4de1c1', '#78a6ff', '#ff9f5c', '#f4d35e', '#d6a7ff', '#ff8fa3'];
@@ -747,7 +747,7 @@ function renderMessages(participant) {
       }
     }
     for (const warning of [...(file?.detection.warnings ?? []), ...result.warnings]) {
-      items.push({ type: 'warn', text: messageText(warning) });
+      items.push({ type: warning.level ?? 'warn', text: messageText(warning) });
     }
     if (file && participant.measured && !participant.measured.hasHeartRate) {
       items.push({ type: 'info', text: t('info.noHeartRate') });
