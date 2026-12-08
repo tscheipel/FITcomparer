@@ -11,7 +11,7 @@
 
 import { gunzipSync, unzipSync } from 'https://esm.sh/fflate@0.8.2';
 import { initTooltips, registerHelp } from '../tooltips.js?v=18';
-import { COMPLETE_TOLERANCE_SECONDS, MIN_ATTEMPT_SECONDS, detectProtocol } from './detect.js?v=18';
+import { COMPLETE_TOLERANCE_SECONDS, DEFAULT_PROTOCOL, MIN_ATTEMPT_SECONDS, detectProtocol, lastStageFromWindow } from './detect.js?v=18';
 import { readRampActivity } from './fit-decode.js?v=18';
 import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=18';
 import { trailingMeanSeries } from './power-analysis.js?v=18';
@@ -227,6 +227,7 @@ function bindCard(participant) {
       participant.values[field] = readNumber(nodes[field]);
       if (['startPower', 'increment', 'stageSeconds'].includes(field)) {
         nodes.preset.value = presetFor(participant.values);
+        applyProtocolToLastStage(participant);
       }
       if (field === 'weight') {
         rememberAthlete(participant);
@@ -243,7 +244,8 @@ function bindCard(participant) {
     const preset = findPreset(nodes.preset.value);
     if (preset) {
       Object.assign(participant.values, { startPower: preset.startPower, increment: preset.increment, stageSeconds: preset.stageSeconds });
-      writeInputs(participant, ['startPower', 'increment', 'stageSeconds']);
+      applyProtocolToLastStage(participant);
+      writeInputs(participant, ['startPower', 'increment', 'stageSeconds', 'lastStagePower', 'lastStageSeconds']);
     }
     refresh();
   });
@@ -345,7 +347,10 @@ async function loadFile(participant, file) {
   renderCard(participant);
   try {
     const { name, activity } = await readActivityFile(file);
-    const detection = detectProtocol(activity);
+    // Verraet die Datei kein Protokoll (z. B. Uhr ohne Leistung), gilt das auf der Karte gewaehlte.
+    const { startPower, increment, stageSeconds } = participant.values;
+    const chosen = [startPower, increment, stageSeconds].every((value) => value > 0) ? { startPower, increment, stageSeconds } : DEFAULT_PROTOCOL;
+    const detection = detectProtocol(activity, { fallbackProtocol: chosen });
     participant.file = { name, activity, detection };
     const detected = {
       weight: activity.weightKg,
@@ -480,6 +485,15 @@ function applyWindowToLastStage(participant) {
   values.lastStageSeconds = derived.lastStageSeconds;
 }
 
+// Stammt die letzte Stufe nur aus Testfenster und Protokoll (keine Stufen in der Datei), folgt sie
+// einem geaenderten Protokoll.
+function applyProtocolToLastStage(participant) {
+  if (participant.file && !participant.file.detection.stages.length) {
+    applyWindowToLastStage(participant);
+    writeInputs(participant, ['lastStagePower', 'lastStageSeconds']);
+  }
+}
+
 function deriveLastStage(participant) {
   const { file, values } = participant;
   const { testStart, testEnd, stageSeconds, startPower, increment } = values;
@@ -509,19 +523,9 @@ function deriveLastStage(participant) {
     }
     return { lastStagePower: stages[index].target, lastStageSeconds: seconds };
   }
-  if (!Number.isFinite(testStart) || !(increment > 0) || !Number.isFinite(startPower) || testEnd <= testStart) {
-    return null;
-  }
-  const paused = file.activity.pauses
-    .reduce((sum, pause) => sum + Math.max(0, Math.min(pause.end, testEnd) - Math.max(pause.start, testStart)), 0);
-  const elapsed = testEnd - testStart - paused;
-  let stage = Math.floor(elapsed / stageSeconds + 1e-9);
-  let seconds = elapsed - stage * stageSeconds;
-  if (seconds < MIN_ATTEMPT_SECONDS && stage > 0) {
-    stage--;
-    seconds = stageSeconds;
-  }
-  return { lastStagePower: startPower + stage * increment, lastStageSeconds: seconds };
+  // Ohne Stufen aus der Datei (Runde als Testfenster oder selbst eingetragenes Fenster): exakt aus
+  // Fensterlaenge und Protokoll.
+  return lastStageFromWindow({ testStart, testEnd, pauses: file.activity.pauses, startPower, increment, stageSeconds });
 }
 
 // ------------------------------------------------------------------ Einstellungen
@@ -720,6 +724,9 @@ function messageText({ key, params = {} }) {
     if (Number.isFinite(params[name])) {
       formatted[name] = formatNumber(params[name], 1);
     }
+  }
+  if (Number.isFinite(params.duration)) {
+    formatted.duration = formatClock(params.duration);
   }
   return t(key, formatted);
 }
@@ -1089,7 +1096,9 @@ function renderOverlay(participants) {
   for (const participant of participants) {
     const window = testWindow(participant);
     const label = displayName(participant);
-    if (participant.file && window) {
+    // Ohne Leistungsdaten (z. B. Uhr allein) zeigt die Leistungsansicht die Soll-Treppe wie bei manueller Eingabe.
+    const measuredPower = participant.file && window && (metric !== 'power' || participant.measured?.hasPower);
+    if (measuredPower) {
       const { records, pauses } = participant.file.activity;
       const to = window.end + OVERLAY_TAIL_SECONDS;
       const data = metric === 'power'
@@ -1105,13 +1114,13 @@ function renderOverlay(participants) {
         spanGaps: false,
       });
       lines.push({ x: window.end - window.start, color: participant.color });
-    } else if (!participant.file && metric === 'power') {
+    } else if (metric === 'power') {
       const steps = targetSteps(participant.values);
       if (steps.length) {
         datasets.push({
           label: `${label} (${t('overlay.nominal')})`,
           data: steps,
-          stepped: 'after',
+          stepped: 'before',
           borderColor: participant.color,
           backgroundColor: participant.color,
           borderDash: [6, 4],
@@ -1158,7 +1167,7 @@ function renderDetail(participant) {
 
   const color = participant.color;
   const datasets = [
-    { label: t('detail.target'), data: targetPoints, stepped: 'after', borderColor: '#ffffff', borderDash: [4, 4], borderWidth: 1.4, pointRadius: 0, yAxisID: 'y' },
+    { label: t('detail.target'), data: targetPoints, stepped: 'before', borderColor: '#ffffff', borderDash: [4, 4], borderWidth: 1.4, pointRadius: 0, yAxisID: 'y' },
     { label: t('detail.power'), data: sampleSeries('power'), borderColor: hexAlpha(color, 0.45), backgroundColor: color, borderWidth: 1, pointRadius: 0, yAxisID: 'y' },
     { label: t('detail.p60'), data: shift(trailingMeanSeries(records, 60, { pauses })), borderColor: color, backgroundColor: color, borderWidth: 2.2, pointRadius: 0, yAxisID: 'y', decimals: 1 },
     { label: t('detail.p300'), data: shift(trailingMeanSeries(records, 300, { pauses })), borderColor: '#f4d35e', backgroundColor: '#f4d35e', borderWidth: 2, pointRadius: 0, yAxisID: 'y', decimals: 1 },

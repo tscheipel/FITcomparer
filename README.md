@@ -32,7 +32,7 @@ Die ausführliche Anleitung mit Screenshots steht unter **[help.html](https://fi
 
 Eine eigene Seite, unabhängig vom Aktivitätsvergleich: **[ramptest.html](https://fit.scheipel.com/ramptest.html)** wertet Stufentests (Ramp Tests) von bis zu sechs Teilnehmern aus, aus der FIT-Datei oder per Hand wie im ZwiftHacks-Rechner.
 
-- **Protokollerkennung** aus den Workout-Stufen der FIT-Datei (Sollleistung je Stufe, gegen die Ist-Leistung geprüft), sonst aus den Runden. Das Testende wird am Leistungsabfall bestimmt, nicht nur am Rundenende. Alles Erkannte lässt sich überschreiben.
+- **Protokollerkennung** aus den Workout-Stufen der FIT-Datei (Sollleistung je Stufe, gegen die Ist-Leistung geprüft), sonst aus den Runden, sonst als Treppe aus dem Leistungsverlauf. Dateien ganz ohne Leistung (Uhr allein) nehmen die Testrunde als Fenster und rechnen die letzte Stufe aus dem gewählten Protokoll. Das Testende wird am Leistungsabfall bestimmt, nicht nur am Rundenende. Alles Erkannte lässt sich überschreiben.
 - **MAP nominal** (ZwiftHacks) und **P60 gemessen** (beste zeitgewichtete 60 s im Testfenster, ohne Fenster über Lücken oder Pausen), dazu P300, Maxima, FTP (ZwiftHacks bzw. TrainerRoad), 20-min-Ziel und **VO₂max** nach Hawley & Noakes, ACSM, FRIEND und Jurov, nebeneinander und mit Modellstreuung.
 - Diagramme aller Teilnehmer ab Teststart und je Teilnehmer im Detail, Export als CSV und JSON (mit Eingaben, Faktoren und Modellversion).
 

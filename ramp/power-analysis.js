@@ -213,6 +213,26 @@ export function findLoadEnd(samples, { from, to, threshold, smoothingSeconds = 3
   return end;
 }
 
+/**
+ * Zeitgewichtete Mittel je voller Sekunde [t, t + 1) ab der ersten ganzen Sekunde: { start, values }.
+ * Sekunden, die nicht ganz in einem zusammenhaengenden Abschnitt liegen, sind null.
+ */
+export function resampleSeconds(samples, key = 'power', options = {}) {
+  const segments = buildSegments(samples, key, options);
+  if (!segments.length) {
+    return { start: 0, values: [] };
+  }
+  const start = Math.ceil(segments[0].start - 1e-9);
+  const end = Math.floor(segments[segments.length - 1].end + 1e-9);
+  const values = new Array(Math.max(0, end - start)).fill(null);
+  for (const segment of segments) {
+    for (let t = Math.ceil(segment.start - 1e-9); t + 1 <= segment.end + 1e-9; t++) {
+      values[t - start] = integralAt(segment, t + 1) - integralAt(segment, t);
+    }
+  }
+  return { start, values };
+}
+
 /** Datenluecken (Abstand > maxGap) und Pausen innerhalb [from, to]. */
 export function findGaps(samples, { from, to, pauses = [], maxGap = DEFAULT_MAX_GAP_SECONDS } = {}) {
   const gaps = [];
