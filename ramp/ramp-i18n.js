@@ -141,7 +141,7 @@ const DICT = {
 
     'sec.power': 'Leistung',
     'sec.ftp': 'FTP-Schätzung',
-    'sec.vo2': 'VO₂max-Schätzung (ml/kg/min)',
+    'sec.vo2': 'VO₂max-Schätzung',
     'sec.test': 'Test',
     'row.map': 'MAP nominal',
     'row.mapPerKg': 'MAP relativ',
@@ -347,7 +347,7 @@ const DICT = {
 
     'sec.power': 'Power',
     'sec.ftp': 'FTP estimate',
-    'sec.vo2': 'VO₂max estimate (ml/kg/min)',
+    'sec.vo2': 'VO₂max estimate',
     'sec.test': 'Test',
     'row.map': 'MAP nominal',
     'row.mapPerKg': 'MAP relative',

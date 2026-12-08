@@ -8,7 +8,7 @@
 // Ergebnismodell je Teilnehmer: Messwerte aus dem Testfenster, nominelle und gemessene
 // Leistungsbasis mit allen Modellen, und der Export. Rein, ohne Oberflaeche.
 
-import { bestRollingMean, maxOver } from './power-analysis.js?v=17';
+import { bestRollingMean, maxOver } from './power-analysis.js?v=18';
 import {
   DEFAULT_FTP20_FACTOR,
   DEFAULT_FTP_FACTOR,
@@ -20,8 +20,8 @@ import {
   mapNominal,
   modelSpread,
   perKg,
-} from './models.js?v=17';
-import { completedStages, rampRate, testDuration, validateProtocol, validateWeight } from './protocol.js?v=17';
+} from './models.js?v=18';
+import { completedStages, rampRate, testDuration, validateProtocol, validateWeight } from './protocol.js?v=18';
 
 /** Die Herzfrequenz laeuft der Leistung nach; ihre Spitze liegt oft kurz nach dem Abbruch. */
 export const HEART_RATE_AFTER_SECONDS = 60;

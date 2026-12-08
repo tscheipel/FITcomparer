@@ -10,14 +10,14 @@
 // models.js, protocol.js, power-analysis.js, detect.js und result.js.
 
 import { gunzipSync, unzipSync } from 'https://esm.sh/fflate@0.8.2';
-import { initTooltips, registerHelp } from '../tooltips.js?v=17';
-import { COMPLETE_TOLERANCE_SECONDS, MIN_ATTEMPT_SECONDS, detectProtocol } from './detect.js?v=17';
-import { readRampActivity } from './fit-decode.js?v=17';
-import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=17';
-import { trailingMeanSeries } from './power-analysis.js?v=17';
-import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=17';
-import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=17';
-import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=17';
+import { initTooltips, registerHelp } from '../tooltips.js?v=18';
+import { COMPLETE_TOLERANCE_SECONDS, MIN_ATTEMPT_SECONDS, detectProtocol } from './detect.js?v=18';
+import { readRampActivity } from './fit-decode.js?v=18';
+import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=18';
+import { trailingMeanSeries } from './power-analysis.js?v=18';
+import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=18';
+import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=18';
+import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=18';
 
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') ?? 'dev';
 const TRACK_COLORS = ['#4de1c1', '#78a6ff', '#ff9f5c', '#f4d35e', '#d6a7ff', '#ff8fa3'];
@@ -815,19 +815,24 @@ function tagHtml(basis) {
   return basis ? ` <span class="ramp-tag${basis.fallback ? ' fallback' : ''}" title="${escapeHtml(t(`tag.${basis.tag}`))}">${basis.tag}</span>` : '';
 }
 
-function numberCell(value, decimals, { unit = '', sub = '', basis = null, signed = false } = {}) {
+// Zellen tragen Zahl, Basis-Kuerzel und Unterzeile; die Einheit kommt beim Zeichnen aus der Zeile.
+function numberCell(value, decimals, { sub = '', basis = null, signed = false } = {}) {
   if (!Number.isFinite(value)) {
-    return { value: null, html: '—' };
+    return { value: null };
   }
-  const text = `${signed && value > 0 ? '+' : ''}${formatNumber(value, decimals)}${unit ? ` ${unit}` : ''}`;
-  return {
-    value: roundHalfUp(value, decimals),
-    html: `${escapeHtml(text)}${tagHtml(basis)}${sub ? `<small class="ramp-sub">${escapeHtml(sub)}</small>` : ''}`,
-  };
+  return { value: roundHalfUp(value, decimals), text: `${signed && value > 0 ? '+' : ''}${formatNumber(value, decimals)}`, basis, sub };
 }
 
 function textCell(text) {
-  return text ? { value: text, html: escapeHtml(text) } : { value: null, html: '—' };
+  return text ? { value: text, text } : { value: null };
+}
+
+function cellHtml(cell, unit) {
+  if (cell.value === null) {
+    return '—';
+  }
+  return `${escapeHtml(unit ? `${cell.text} ${unit}` : cell.text)}${tagHtml(cell.basis)}${
+    cell.sub ? `<small class="ramp-sub">${escapeHtml(cell.sub)}</small>` : ''}`;
 }
 
 function protocolLabel(values) {
@@ -888,10 +893,10 @@ function buildRows(columns) {
   row('vo2Spread', t('row.vo2Spread'), 'ml/kg/min', (p) => {
     const spread = basisFor(p, 'vo2')?.values.vo2Spread;
     if (!spread) {
-      return { value: null, html: '—' };
+      return { value: null };
     }
     const text = `${formatNumber(spread.min, 1)}–${formatNumber(spread.max, 1)}`;
-    return { value: text, html: `${escapeHtml(text)}<small class="ramp-sub">${escapeHtml(t('row.spreadWidth', { value: formatNumber(spread.spread, 1) }))}</small>` };
+    return { value: text, text, sub: t('row.spreadWidth', { value: formatNumber(spread.spread, 1) }) };
   });
 
   section('sec.test');
@@ -926,7 +931,7 @@ function renderResults() {
     .filter((row) => row.section || !CSV_ONLY_ROWS(row.id))
     .map((row) => (row.section
       ? `<tr class="ramp-section"><th scope="rowgroup" colspan="${columns.length + 1}">${escapeHtml(row.section)}</th></tr>`
-      : `<tr><th scope="row">${escapeHtml(row.label)}</th>${row.cells.map((cell) => `<td>${cell.html}</td>`).join('')}</tr>`))
+      : `<tr><th scope="row">${escapeHtml(row.label)}</th>${row.cells.map((cell) => `<td>${cellHtml(cell, row.unit)}</td>`).join('')}</tr>`))
     .join('');
   el.resultsTable.innerHTML = `<table class="comparison-table ramp-table">
     <thead><tr><th scope="col">${escapeHtml(t('table.metric'))}</th>${header}</tr></thead>
@@ -937,10 +942,10 @@ function renderResults() {
     const cells = columns.map((participant) => {
       const basis = basisFor(participant, 'ftp');
       const entry = basis?.values.sensitivity[index];
-      return numberCell(entry?.ftp, 0, { unit: 'W', basis, sub: Number.isFinite(entry?.ftpPerKg) ? `${formatNumber(entry.ftpPerKg, 2)} W/kg` : '' });
+      return numberCell(entry?.ftp, 0, { basis, sub: Number.isFinite(entry?.ftpPerKg) ? `${formatNumber(entry.ftpPerKg, 2)} W/kg` : '' });
     });
     const current = Math.abs(factor - ftpFactor) < 1e-9 ? ' class="ramp-current"' : '';
-    return `<tr${current}><th scope="row">${formatNumber(factor, 2)}</th>${cells.map((cell) => `<td>${cell.html}</td>`).join('')}</tr>`;
+    return `<tr${current}><th scope="row">${formatNumber(factor, 2)}</th>${cells.map((cell) => `<td>${cellHtml(cell, 'W')}</td>`).join('')}</tr>`;
   }).join('');
   el.sensitivityTable.innerHTML = `<table class="comparison-table ramp-table">
     <thead><tr><th scope="col">${escapeHtml(t('table.factor'))}</th>${columns.map((participant) =>

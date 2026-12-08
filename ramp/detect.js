@@ -9,7 +9,7 @@
 // Reihenfolge nach Spezifikation Abschnitt 7: gespeicherte Workout-Stufen vor Laps vor Heuristik.
 // Alles, was hier erkannt wird, ist ein Vorschlag; die Oberflaeche laesst jeden Wert ueberschreiben.
 
-import { findGaps, findLoadEnd, meanOver } from './power-analysis.js?v=17';
+import { findGaps, findLoadEnd, meanOver } from './power-analysis.js?v=18';
 
 /** Eine Stufe gilt als begonnen, wenn darin mindestens so lange Last anlag (s). */
 export const MIN_ATTEMPT_SECONDS = 2;
