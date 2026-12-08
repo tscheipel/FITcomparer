@@ -13,8 +13,9 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).parent
-PATTERN = re.compile(r"(\.{1,2}/[\w.-]+\.(?:css|js|svg|png))\?v=(\d+)")
-FILES = ['index.html', 'help.html', 'en/help.html', 'app.js', 'video-export.js', 'tooltips.js']
+PATTERN = re.compile(r"(\.{1,2}/[\w./-]+\.(?:css|js|svg|png))\?v=(\d+)")
+FILES = ['index.html', 'help.html', 'en/help.html', 'app.js', 'video-export.js', 'tooltips.js',
+         'ramptest.html', 'ramp/ramp-app.js', 'ramp/detect.js', 'ramp/result.js']
 
 
 def read(name):

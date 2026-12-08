@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "Nur fuer Node: kennzeichnet die Stufentest-Module als ES-Module, damit `node --test ramp/tests/` ohne Warnungen laeuft. Die Webseite braucht diese Datei nicht."
+}

@@ -1,0 +1,272 @@
+<!doctype html>
+<!--
+  FITcomparer
+  Copyright (c) 2026 Tobias Scheipel
+  SPDX-License-Identifier: MIT
+  See the LICENSE file in the project root for the full license text.
+-->
+<html lang="de-AT">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--lang:head-->
+  <title>FITcomparer – Stufentest auswerten: MAP, FTP und VO₂max mehrerer Teilnehmer vergleichen</title>
+  <meta name="description" content="Stufentests (Ramp Tests) aus FIT-Dateien oder per Hand auswerten und vergleichen: nominelle MAP nach ZwiftHacks, beste 60-s-Leistung, FTP und VO₂max nach Hawley &amp; Noakes, ACSM, FRIEND und Jurov. Kostenlos, direkt im Browser, ohne Upload.">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta name="author" content="Tobias Scheipel">
+  <link rel="canonical" href="https://fit.scheipel.com/ramptest.html">
+  <link rel="alternate" hreflang="de" href="https://fit.scheipel.com/ramptest.html">
+  <link rel="alternate" hreflang="en" href="https://fit.scheipel.com/en/ramptest.html">
+  <link rel="alternate" hreflang="x-default" href="https://fit.scheipel.com/ramptest.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="FITcomparer">
+  <meta property="og:locale" content="de_AT">
+  <meta property="og:locale:alternate" content="en_GB">
+  <meta property="og:title" content="FITcomparer – Stufentest auswerten: MAP, FTP und VO₂max mehrerer Teilnehmer vergleichen">
+  <meta property="og:description" content="Stufentests (Ramp Tests) aus FIT-Dateien oder per Hand auswerten und vergleichen: nominelle MAP nach ZwiftHacks, beste 60-s-Leistung, FTP und VO₂max nach Hawley &amp; Noakes, ACSM, FRIEND und Jurov. Kostenlos, direkt im Browser, ohne Upload.">
+  <meta property="og:url" content="https://fit.scheipel.com/ramptest.html">
+  <meta property="og:image" content="https://fit.scheipel.com/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="FITcomparer Stufentest-Vergleich">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="FITcomparer – Stufentest auswerten: MAP, FTP und VO₂max mehrerer Teilnehmer vergleichen">
+  <meta name="twitter:description" content="Stufentests (Ramp Tests) aus FIT-Dateien oder per Hand auswerten und vergleichen: nominelle MAP nach ZwiftHacks, beste 60-s-Leistung, FTP und VO₂max nach Hawley &amp; Noakes, ACSM, FRIEND und Jurov. Kostenlos, direkt im Browser, ohne Upload.">
+  <meta name="twitter:image" content="https://fit.scheipel.com/og-image.png">
+  <script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "FITcomparer Stufentest",
+  "url": "https://fit.scheipel.com/ramptest.html",
+  "description": "Stufentests (Ramp Tests) aus FIT-Dateien oder per Hand auswerten und vergleichen: nominelle MAP nach ZwiftHacks, beste 60-s-Leistung, FTP und VO₂max nach Hawley & Noakes, ACSM, FRIEND und Jurov. Kostenlos, direkt im Browser, ohne Upload.",
+  "applicationCategory": "SportsApplication",
+  "operatingSystem": "Alle (Webbrowser)",
+  "inLanguage": "de",
+  "browserRequirements": "Aktueller Browser",
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "EUR"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "Tobias Scheipel",
+    "url": "https://scheipel.com"
+  },
+  "license": "https://github.com/tscheipel/FITcomparer/blob/main/LICENSE",
+  "image": "https://fit.scheipel.com/og-image.png",
+  "featureList": [
+    "Stufentests von bis zu sechs Teilnehmern vergleichen",
+    "Protokollerkennung aus FIT-Dateien",
+    "Nominelle MAP und gemessene P60",
+    "FTP nach ZwiftHacks und TrainerRoad",
+    "VO₂max nach Hawley & Noakes, ACSM, FRIEND und Jurov",
+    "Export als CSV und JSON"
+  ]
+}
+  </script>
+  <script src="./lang.js?v=17"></script>
+  <!--/lang:head-->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" href="./favicon.svg?v=17" type="image/svg+xml">
+  <link rel="icon" href="./favicon-32.png?v=17" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=17">
+  <meta name="theme-color" content="#07111d">
+  <link rel="stylesheet" href="./styles.css?v=17">
+  <link rel="stylesheet" href="./ramp/ramp.css?v=17">
+</head>
+<body class="ramp-page">
+  <div class="backdrop backdrop-a"></div>
+  <div class="backdrop backdrop-b"></div>
+
+  <!--lang:noscript-->
+  <noscript><p class="noscript">Der Stufentest-Vergleich braucht JavaScript, um FIT-Dateien im Browser auszuwerten.</p></noscript>
+  <!--/lang:noscript-->
+
+  <header class="topbar">
+    <a class="brand" href="./">FITcomparer</a>
+    <div class="topbar-right">
+      <!--lang:switch-->
+      <nav class="lang-switch" aria-label="Sprache">
+      <a class="lang-link is-active" href="./ramptest.html" hreflang="de" lang="de" title="Deutsch" aria-label="Deutsch" aria-current="true"><svg viewBox="0 0 3 2" aria-hidden="true" focusable="false"><rect width="3" height="2" fill="#ed2939"/><rect y="0.667" width="3" height="0.667" fill="#fff"/></svg></a>
+      <a class="lang-link" href="./en/ramptest.html" hreflang="en" lang="en" title="English" aria-label="English"><svg viewBox="0 0 60 30" aria-hidden="true" focusable="false"><clipPath id="gbA"><path d="M0,0v30h60v-30z"/></clipPath><clipPath id="gbB"><path d="M30,15h30v15zv15h-30zh-30v-15zv-15h30z"/></clipPath><g clip-path="url(#gbA)"><path d="M0,0v30h60v-30z" fill="#012169"/><path d="M0,0L60,30M60,0L0,30" stroke="#fff" stroke-width="6"/><path d="M0,0L60,30M60,0L0,30" clip-path="url(#gbB)" stroke="#c8102e" stroke-width="4"/><path d="M30,0v30M0,15h60" stroke="#fff" stroke-width="10"/><path d="M30,0v30M0,15h60" stroke="#c8102e" stroke-width="6"/></g></svg></a>
+      </nav>
+      <!--/lang:switch-->
+      <a class="topbar-help ramp-back" href="./" aria-label="Aktivitäten vergleichen">← <span>Aktivitäten vergleichen</span></a>
+    </div>
+  </header>
+
+  <main class="app-shell">
+    <!--lang:intro-->
+    <section class="ramp-intro">
+      <p class="card-kicker">Stufentest</p>
+      <h1>Stufentests vergleichen</h1>
+      <p>MAP, FTP und VO₂max aus Stufentests (Ramp Tests) mehrerer Teilnehmer nebeneinander: nominell nach ZwiftHacks, gemessen aus der FIT-Datei und mit den Modellen von Hawley &amp; Noakes, ACSM, FRIEND und Jurov. Alles läuft in deinem Browser, deine Dateien werden nicht hochgeladen.</p>
+    </section>
+    <!--/lang:intro-->
+
+    <section class="panel files-card">
+      <div class="file-grid" id="participantCards"></div>
+      <div class="add-file-row">
+        <button class="secondary-button add-file" id="addParticipant" type="button" data-i18n="static.add">+ Teilnehmer</button>
+        <button type="button" class="help" data-help="rampAdd">?</button>
+      </div>
+    </section>
+
+    <template id="participantTemplate">
+      <div class="card ramp-card">
+        <div class="card-header">
+          <div>
+            <div class="kicker-row">
+              <p class="card-kicker" data-role="kicker">Teilnehmer</p>
+              <button type="button" class="help" data-help="rampParticipant">?</button>
+            </div>
+            <input class="track-name" data-role="name" type="text" autocomplete="off" spellcheck="false" data-i18n-attr="aria-label:static.name">
+          </div>
+          <div class="card-header-actions">
+            <input type="color" class="card-color" data-role="color" data-i18n-attr="aria-label:static.color;title:static.color">
+            <span class="badge" data-role="status">Manuell</span>
+            <button class="card-remove" data-role="remove" type="button" data-i18n-attr="aria-label:static.remove;title:static.remove">×</button>
+          </div>
+        </div>
+        <label class="file-drop ramp-drop">
+          <input type="file" data-role="file" accept=".fit,.zip,.gz,application/zip,application/x-zip-compressed,application/gzip,application/octet-stream" hidden>
+          <span data-i18n="static.pickFile">FIT-Datei auswählen</span>
+          <small class="drop-hint" data-i18n="static.dropHint">oder hierher ziehen</small>
+          <small data-i18n="static.formats">FIT, ZIP oder .gz · ohne Datei: Werte unten eintragen</small>
+        </label>
+        <div class="meta" data-role="meta"></div>
+
+        <div class="ramp-fields">
+          <label class="ramp-field" data-field="weight"><span data-i18n="static.weight">Gewicht (kg)</span><input data-role="weight" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="ramp-field" data-field="sex"><span data-i18n="static.sex">Geschlecht (für Jurov)</span>
+            <select data-role="sex">
+              <option value="unspecified" data-i18n="static.sex.unspecified">keine Angabe</option>
+              <option value="male" data-i18n="static.sex.male">männlich</option>
+              <option value="female" data-i18n="static.sex.female">weiblich</option>
+            </select>
+          </label>
+          <label class="ramp-field ramp-field-wide"><span><span data-i18n="static.protocol">Protokoll</span> <button type="button" class="help" data-help="rampProtocol">?</button></span><select data-role="preset"></select></label>
+          <label class="ramp-field" data-field="startPower"><span data-i18n="static.startPower">Start (W)</span><input data-role="startPower" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="ramp-field" data-field="increment"><span data-i18n="static.increment">Steigerung (W)</span><input data-role="increment" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="ramp-field" data-field="stageSeconds"><span data-i18n="static.stageSeconds">Stufendauer (s)</span><input data-role="stageSeconds" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="ramp-field" data-field="lastStagePower"><span data-i18n="static.lastStagePower">Letzte Stufe (W)</span><input data-role="lastStagePower" type="text" inputmode="decimal" autocomplete="off"></label>
+          <label class="ramp-field" data-field="lastStageSeconds"><span><span data-i18n="static.lastStageSeconds">davon absolviert (s)</span> <button type="button" class="help" data-help="rampLastStage">?</button></span><input data-role="lastStageSeconds" type="text" inputmode="decimal" autocomplete="off"></label>
+        </div>
+
+        <ul class="ramp-messages" data-role="messages"></ul>
+
+        <details class="ramp-details hidden" data-role="details">
+          <summary data-role="detailsSummary"></summary>
+          <div class="ramp-fields ramp-window">
+            <label class="ramp-field" data-field="testStart"><span><span data-i18n="static.testStart">Teststart</span> <button type="button" class="help" data-help="rampWindow">?</button></span><input data-role="testStart" type="text" inputmode="text" autocomplete="off" spellcheck="false"></label>
+            <label class="ramp-field" data-field="testEnd"><span data-i18n="static.testEnd">Testende</span><input data-role="testEnd" type="text" inputmode="text" autocomplete="off" spellcheck="false"></label>
+          </div>
+          <dl class="ramp-facts" data-role="facts"></dl>
+        </details>
+      </div>
+    </template>
+
+    <section class="panel controls-card ramp-settings">
+      <div class="ramp-settings-row">
+        <label class="ramp-field"><span><span data-i18n="static.ftpFactor">FTP-Faktor</span> <button type="button" class="help" data-help="rampFactors">?</button></span><input id="ftpFactor" type="number" min="0.5" max="1" step="0.01" inputmode="decimal"></label>
+        <label class="ramp-field"><span data-i18n="static.ftp20Factor">20-min-Faktor</span><input id="ftp20Factor" type="number" min="0.8" max="1" step="0.01" inputmode="decimal"></label>
+        <div class="ramp-field ramp-basis">
+          <span><span data-i18n="static.basis">Leistungsbasis für FTP und VO₂max</span> <button type="button" class="help" data-help="rampBasis">?</button></span>
+          <div class="metric-switcher" id="basisSwitch" role="radiogroup" data-i18n-attr="aria-label:static.basis"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel comparison-card ramp-results hidden" id="resultsPanel">
+      <div class="section-header">
+        <div>
+          <div class="kicker-row">
+            <p class="card-kicker" data-i18n="static.results">Ergebnis</p>
+          </div>
+          <div class="title-row label-row">
+            <h2 class="comparison-title" data-i18n="static.resultsTitle">Vergleich der Teilnehmer</h2>
+            <button type="button" class="help" data-help="rampResults">?</button>
+          </div>
+        </div>
+        <div class="section-actions ramp-export">
+          <button class="secondary-button" id="exportCsv" type="button">CSV</button>
+          <button class="secondary-button" id="exportJson" type="button">JSON</button>
+        </div>
+      </div>
+      <div class="comparison-scroll" id="resultsTable"></div>
+      <details class="comparison-block ramp-sensitivity">
+        <summary class="comparison-subhead"><span data-i18n="static.sensitivity">FTP-Sensitivität</span> <button type="button" class="help" data-help="rampSensitivity">?</button> <span class="comparison-note" data-i18n="static.sensitivityNote">Faktor × Leistungsbasis, keine validierten Modelle</span></summary>
+        <div class="comparison-scroll" id="sensitivityTable"></div>
+      </details>
+      <p class="ramp-note" id="resultsNote"></p>
+    </section>
+
+    <section class="panel chart-card ramp-charts hidden" id="chartPanel">
+      <div class="section-header">
+        <div>
+          <div class="kicker-row">
+            <p class="card-kicker" data-i18n="static.charts">Verlauf</p>
+          </div>
+          <div class="title-row label-row">
+            <h2 class="comparison-title" data-i18n="static.overlayTitle">Alle Teilnehmer ab Teststart</h2>
+            <button type="button" class="help" data-help="rampOverlay">?</button>
+          </div>
+        </div>
+        <div class="metric-switcher" id="overlayMetric"></div>
+      </div>
+      <div class="chart-wrap"><canvas id="overlayChart"></canvas></div>
+
+      <div id="detailWrap">
+        <div class="section-header ramp-detail-head">
+          <div>
+            <div class="kicker-row">
+              <p class="card-kicker" data-i18n="static.detail">Detail</p>
+              <button type="button" class="help" data-help="rampDetail">?</button>
+            </div>
+          </div>
+          <select id="detailParticipant" data-i18n-attr="aria-label:static.detail"></select>
+        </div>
+        <div class="chart-wrap"><canvas id="detailChart"></canvas></div>
+      </div>
+    </section>
+
+    <section class="panel info-card ramp-models">
+      <div class="kicker-row">
+        <p class="card-kicker" data-i18n="static.models">Modelle &amp; Quellen</p>
+      </div>
+      <div class="title-row label-row">
+        <h2 class="comparison-title" data-i18n="static.modelsTitle">Wie gerechnet wird</h2>
+        <button type="button" class="help" data-help="rampModels">?</button>
+      </div>
+      <div id="modelDocs"></div>
+    </section>
+  </main>
+
+  <!--lang:about-->
+  <section class="about-site">
+    <h1>Stufentest auswerten: MAP, FTP und VO₂max</h1>
+    <p>Lade die FIT-Dateien deiner Stufentests, etwa das ZIP aus Garmin Connect, von Wahoo, Tacx oder Zwift. FITcomparer erkennt Protokoll, letzte Stufe und Abbruch, rechnet die nominelle MAP nach ZwiftHacks, die beste gemessene 60-s-Leistung, die FTP nach ZwiftHacks und TrainerRoad und schätzt die VO₂max mit vier veröffentlichten Modellen. Ohne Datei trägst du die letzte Stufe einfach selbst ein.</p>
+  </section>
+  <!--/lang:about-->
+
+  <footer class="site-footer">
+    <p class="site-footer-main">© 2026 Tobias Scheipel · <a href="https://scheipel.com" rel="noopener">scheipel.com</a></p>
+    <p class="site-footer-links">
+      <a href="./">FITcomparer</a> ·
+      <a href="https://github.com/tscheipel/FITcomparer" rel="noopener">GitHub</a> ·
+      <a href="https://github.com/tscheipel/FITcomparer/blob/main/LICENSE" rel="noopener">MIT-Lizenz</a>
+    </p>
+    <p class="site-footer-credits">
+      <a href="https://www.chartjs.org" rel="noopener">Chart.js</a> ·
+      <a href="https://101arrowz.github.io/fflate" rel="noopener">fflate</a>
+    </p>
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+  <script type="module" src="./ramp/ramp-app.js?v=17"></script>
+</body>
+</html>

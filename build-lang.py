@@ -7,7 +7,9 @@ Aufruf:  python build-lang.py      (bump-version.py ruft das Skript selbst auf)
 
 Quelle der deutschen Startseite ist index.html. Daraus entsteht en/index.html: Der statische Text wird
 ersetzt, die Pfade zeigen auf ../. Die Anleitungen (help.html, en/help.html) werden von Hand gepflegt.
-In allen vier Seiten fuellt das Skript die Bereiche zwischen den Markern
+Die Stufentest-Seite entsteht wie die Startseite: en/ramptest.html aus ramptest.html (RAMP_*_EN); ihre
+uebrigen Texte setzt ramp/ramp-i18n.js zur Laufzeit.
+In allen Seiten fuellt das Skript die Bereiche zwischen den Markern
   <!--lang:head--> (Titel, Beschreibung, canonical, hreflang, Open Graph, JSON-LD, lang.js)
   <!--lang:switch--> (Sprachumschalter)
 und erzeugt sitemap.xml mit den Sprachalternativen.
@@ -94,9 +96,45 @@ HELP = {
     },
 }
 
+RAMP = {
+    'de': {
+        'title': 'FITcomparer – Stufentest auswerten: MAP, FTP und VO₂max mehrerer Teilnehmer vergleichen',
+        'description': 'Stufentests (Ramp Tests) aus FIT-Dateien oder per Hand auswerten und vergleichen: nominelle MAP nach ZwiftHacks, beste 60-s-Leistung, FTP und VO₂max nach Hawley & Noakes, ACSM, FRIEND und Jurov. Kostenlos, direkt im Browser, ohne Upload.',
+        'image': 'og-image.png',
+        'image_alt': 'FITcomparer Stufentest-Vergleich',
+        'ld': {
+            '@type': 'WebApplication',
+            'name': 'FITcomparer Stufentest',
+            'applicationCategory': 'SportsApplication',
+            'operatingSystem': 'Alle (Webbrowser)',
+            'browserRequirements': 'Aktueller Browser',
+            'featureList': ['Stufentests von bis zu sechs Teilnehmern vergleichen', 'Protokollerkennung aus FIT-Dateien',
+                            'Nominelle MAP und gemessene P60', 'FTP nach ZwiftHacks und TrainerRoad',
+                            'VO₂max nach Hawley & Noakes, ACSM, FRIEND und Jurov', 'Export als CSV und JSON'],
+        },
+    },
+    'en': {
+        'title': 'FITcomparer – Ramp test analysis: compare MAP, FTP and VO₂max of several riders',
+        'description': 'Analyse and compare ramp tests from FIT files or manual input: nominal MAP as in ZwiftHacks, best 60 s power, FTP and VO₂max after Hawley & Noakes, ACSM, FRIEND and Jurov. Free, right in your browser, no upload.',
+        'image': 'og-image-en.png',
+        'image_alt': 'FITcomparer ramp test comparison',
+        'ld': {
+            '@type': 'WebApplication',
+            'name': 'FITcomparer ramp test',
+            'applicationCategory': 'SportsApplication',
+            'operatingSystem': 'All (web browser)',
+            'browserRequirements': 'Current browser',
+            'featureList': ['Compare ramp tests of up to six riders', 'Protocol detection from FIT files',
+                            'Nominal MAP and measured P60', 'FTP as in ZwiftHacks and TrainerRoad',
+                            'VO₂max after Hawley & Noakes, ACSM, FRIEND and Jurov', 'Export as CSV and JSON'],
+        },
+    },
+}
+
 PAGES = {  # Schluessel -> (Sprachdatei, Pfad der Gegenseite relativ zur Datei, URL)
     'index': {'de': 'index.html', 'en': 'en/index.html', 'url': {'de': BASE, 'en': BASE + 'en/'}, 'data': INDEX, 'type': 'website'},
     'help': {'de': 'help.html', 'en': 'en/help.html', 'url': {'de': BASE + 'help.html', 'en': BASE + 'en/help.html'}, 'data': HELP, 'type': 'article'},
+    'ramptest': {'de': 'ramptest.html', 'en': 'en/ramptest.html', 'url': {'de': BASE + 'ramptest.html', 'en': BASE + 'en/ramptest.html'}, 'data': RAMP, 'type': 'website'},
 }
 
 LOCALE = {'de': 'de_AT', 'en': 'en_GB'}
@@ -161,6 +199,7 @@ STATIC_EN = [
     ('aria-label="Distanzfenster schließen"', 'aria-label="Close distance window"', 1),
     ('aria-label="Distanzfenster">', 'aria-label="Distance window">', 1),
     ('<a href="./help.html">Anleitung</a> ·', '<a href="./help.html">Guide</a> ·', 1),
+    ('<a href="./ramptest.html">Stufentest auswerten</a> ·', '<a href="./ramptest.html">Ramp test analysis</a> ·', 1),
     ('rel="noopener">MIT-Lizenz</a>', 'rel="noopener">MIT License</a>', 1),
     ('Kartendaten © <a', 'Map data © <a', 1),
     ('rel="noopener">OpenStreetMap-Mitwirkende</a>', 'rel="noopener">OpenStreetMap contributors</a>', 1),
@@ -178,6 +217,30 @@ STATIC_EN = [
     ('id="videoViewMap" type="button">Aktueller Kartenausschnitt</button>', 'id="videoViewMap" type="button">Current map section</button>', 1),
     ('id="videoCancel" type="button">Schließen</button>', 'id="videoCancel" type="button">Close</button>', 1),
     ('id="videoStart" type="submit">Export starten</button>', 'id="videoStart" type="submit">Start export</button>', 1),
+]
+
+# Stufentest-Seite: Die meisten Texte setzt ramp/ramp-i18n.js zur Laufzeit (data-i18n); hier nur, was
+# ohne Skript sichtbar ist oder von Suchmaschinen gelesen wird.
+RAMP_INTRO_EN = '''    <section class="ramp-intro">
+      <p class="card-kicker">Ramp test</p>
+      <h1>Compare ramp tests</h1>
+      <p>MAP, FTP and VO₂max from ramp tests of several riders side by side: nominal as in ZwiftHacks, measured from the FIT file and with the models of Hawley &amp; Noakes, ACSM, FRIEND and Jurov. Everything runs in your browser, your files are not uploaded.</p>
+    </section>
+'''
+
+RAMP_ABOUT_EN = '''  <section class="about-site">
+    <h1>Analyse ramp tests: MAP, FTP and VO₂max</h1>
+    <p>Load the FIT files of your ramp tests, for example the ZIP from Garmin Connect, Wahoo, Tacx or Zwift. FITcomparer detects the protocol, the last stage and the stop, calculates the nominal MAP as in ZwiftHacks, the best measured 60 s power, FTP as in ZwiftHacks and TrainerRoad, and estimates VO₂max with four published models. Without a file you simply enter the last stage yourself.</p>
+  </section>
+'''
+
+RAMP_NOSCRIPT_EN = '''  <noscript><p class="noscript">The ramp test comparison needs JavaScript to analyse FIT files in your browser.</p></noscript>
+'''
+
+RAMP_STATIC_EN = [
+    ('<a class="topbar-help ramp-back" href="./" aria-label="Aktivitäten vergleichen">← <span>Aktivitäten vergleichen</span></a>',
+     '<a class="topbar-help ramp-back" href="./" aria-label="Compare activities">← <span>Compare activities</span></a>', 1),
+    ('rel="noopener">MIT-Lizenz</a>', 'rel="noopener">MIT License</a>', 1),
 ]
 
 # --------------------------------------------------------------------------- Helfer
@@ -265,11 +328,11 @@ def head_block(page_key, lang, version):
 
 def switch_block(page_key, lang):
     """Zwei Flaggen-Links. Aktive Sprache markiert; Ziel ist die gleiche Seite in der anderen Sprache."""
-    name = 'index' if page_key == 'index' else 'help.html'
     if page_key == 'index':
         hrefs = {'de': ('./' if lang == 'de' else '../'), 'en': ('./en/' if lang == 'de' else './')}
     else:
-        hrefs = {'de': ('./help.html' if lang == 'de' else '../help.html'), 'en': ('./en/help.html' if lang == 'de' else './help.html')}
+        name = PAGES[page_key]['de']
+        hrefs = {'de': ('./' if lang == 'de' else '../') + name, 'en': ('./en/' if lang == 'de' else './') + name}
     at = ('<svg viewBox="0 0 3 2" aria-hidden="true" focusable="false"><rect width="3" height="2" fill="#ed2939"/>'
           '<rect y="0.667" width="3" height="0.667" fill="#fff"/></svg>')
     gb = ('<svg viewBox="0 0 60 30" aria-hidden="true" focusable="false"><clipPath id="gbA"><path d="M0,0v30h60v-30z"/></clipPath>'
@@ -295,7 +358,7 @@ def switch_block(page_key, lang):
 
 
 def fix_assets_for_en(text):
-    for asset in ('styles.css', 'help.css', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'app.js'):
+    for asset in ('styles.css', 'help.css', 'favicon.svg', 'favicon-32.png', 'apple-touch-icon.png', 'app.js', 'ramp/'):
         text = text.replace('"./%s' % asset, '"../%s' % asset)
     return text
 
@@ -304,7 +367,7 @@ def build():
     version = current_version()
 
     # Deutsche Seiten: Kopf und Umschalter fuellen
-    for key in ('index', 'help'):
+    for key in ('index', 'help', 'ramptest'):
         path = PAGES[key]['de']
         text = read(path)
         text = fill(text, 'head', head_block(key, 'de', version))
@@ -332,9 +395,23 @@ def build():
         text = fill(text, 'switch', switch_block('help', 'en'))
         write('en/help.html', text)
 
+    # Englische Stufentest-Seite aus der deutschen ableiten
+    text = read('ramptest.html')
+    text = text.replace('<html lang="de-AT">', '<html lang="en">', 1)
+    for de, en, count in RAMP_STATIC_EN:
+        found = text.count(de)
+        assert found == count, 'Statischer Text %d-mal gefunden (erwartet %d): %s' % (found, count, de[:60])
+        text = text.replace(de, en)
+    text = fill(text, 'intro', RAMP_INTRO_EN.rstrip('\n'))
+    text = fill(text, 'about', RAMP_ABOUT_EN.rstrip('\n'))
+    text = fill(text, 'noscript', RAMP_NOSCRIPT_EN.rstrip('\n'))
+    text = fill(text, 'head', head_block('ramptest', 'en', version))
+    text = fill(text, 'switch', switch_block('ramptest', 'en'))
+    write('en/ramptest.html', fix_assets_for_en(text))
+
     # sitemap.xml
     rows = []
-    for key, priority in (('index', '1.0'), ('help', '0.8')):
+    for key, priority in (('index', '1.0'), ('help', '0.8'), ('ramptest', '0.7')):
         for lang in ('de', 'en'):
             alternates = '\n'.join(
                 '    <xhtml:link rel="alternate" hreflang="%s" href="%s"/>' % (code, PAGES[key]['url'][code])

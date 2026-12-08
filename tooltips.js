@@ -472,6 +472,12 @@ function labelButtons(root) {
   }
 }
 
+// Weitere Seiten (Stufentest) bringen eigene Erklaerungen mit; vor initTooltips() aufrufen,
+// damit auch ihre Buttons beschriftet werden.
+export function registerHelp(entries) {
+  Object.assign(HELP, entries);
+}
+
 export function initTooltips() {
   labelButtons(document);
   // Vorlagen (Dateikarte usw.) beschriften, damit Klone den Namen schon tragen.

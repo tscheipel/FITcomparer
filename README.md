@@ -28,6 +28,22 @@ FIT ist ein offener Standard: Dateien von Wahoo, COROS, Suunto, Polar, Hammerhea
 
 Die ausführliche Anleitung mit Screenshots steht unter **[help.html](https://fit.scheipel.com/help.html)**.
 
+## Stufentest-Vergleich
+
+Eine eigene Seite, unabhängig vom Aktivitätsvergleich: **[ramptest.html](https://fit.scheipel.com/ramptest.html)** wertet Stufentests (Ramp Tests) von bis zu sechs Teilnehmern aus, aus der FIT-Datei oder per Hand wie im ZwiftHacks-Rechner.
+
+- **Protokollerkennung** aus den Workout-Stufen der FIT-Datei (Sollleistung je Stufe, gegen die Ist-Leistung geprüft), sonst aus den Runden. Das Testende wird am Leistungsabfall bestimmt, nicht nur am Rundenende. Alles Erkannte lässt sich überschreiben.
+- **MAP nominal** (ZwiftHacks) und **P60 gemessen** (beste zeitgewichtete 60 s im Testfenster, ohne Fenster über Lücken oder Pausen), dazu P300, Maxima, FTP (ZwiftHacks bzw. TrainerRoad), 20-min-Ziel und **VO₂max** nach Hawley & Noakes, ACSM, FRIEND und Jurov, nebeneinander und mit Modellstreuung.
+- Diagramme aller Teilnehmer ab Teststart und je Teilnehmer im Detail, Export als CSV und JSON (mit Eingaben, Faktoren und Modellversion).
+
+Die Rechnung liegt in reinen Modulen unter `ramp/` (`models.js`, `protocol.js`, `power-analysis.js`, `detect.js`, `result.js`, eigener FIT-Decoder `fit-decode.js`). Tests ohne Installation, nur mit Node:
+
+```
+node --test "ramp/tests/*.test.mjs"
+```
+
+Der Test mit der echten Beispieldatei läuft nur, wenn `fit/25329653498.zip` lokal vorhanden ist. Texte der Seite stehen in `ramp/ramp-i18n.js`; `build-lang.py` erzeugt `en/ramptest.html`.
+
 ## English
 
 FITcomparer compares activities from Garmin, Wahoo, COROS, Suunto, Polar, Strava and others side by side (FIT, GPX or the ZIP from Garmin Connect): key figures, map, graph, time and distance windows, the live gap between the markers along the course, and MP4 video export. Everything runs in your browser, your files are not uploaded. The app and the guide are available in German (default) and English; use the flags at the top to switch, or open <https://fit.scheipel.com/en/>.
