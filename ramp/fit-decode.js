@@ -25,7 +25,12 @@ const MESG = {
   event: 21,
   workout: 26,
   workoutStep: 27,
+  zonesTarget: 7,
+  hrv: 78,
+  timeInZone: 216,
 };
+
+const HR_ZONE_CALC = { 0: 'custom', 1: 'max', 2: 'reserve', 3: 'threshold' };
 
 // Basistyp (untere 5 Bit) -> [Groesse, Leser, ungueltiger Wert]
 const BASE_TYPES = {
@@ -166,6 +171,10 @@ function decodeRecords(data, view, start, end, messages) {
     position += definition.size;
     if (typeof message[253] === 'number') {
       lastTimestamp = message[253];
+    } else if (lastTimestamp !== null) {
+      // Nachrichten ohne eigenen Zeitstempel (z. B. hrv) erben den des letzten Datensatzes davor;
+      // die FIT-Datei schreibt sie in zeitlicher Reihenfolge zwischen die Messpunkte.
+      message.precedingTimestamp = lastTimestamp;
     }
     store(messages, definition.global, message);
   }
@@ -292,6 +301,24 @@ export function readRampActivity(bytes) {
   const gender = num(user?.[1]);
   const timeCreated = num(fileId[4]);
 
+  // Zonen, die das Geraet beim Aufzeichnen eingestellt hatte: zones_target und time_in_zone
+  // (bevorzugt der Eintrag zur Session, reference_mesg 18). 0 bedeutet bei Garmin "nicht gesetzt".
+  const positive = (value) => (num(value) !== null && value > 0 ? value : null);
+  const target = get(MESG.zonesTarget)[0] ?? {};
+  const inZone = get(MESG.timeInZone);
+  const zoneInfo = inZone.find((entry) => entry[0] === MESG.session) ?? inZone[inZone.length - 1] ?? {};
+  const boundaries = (value) => (Array.isArray(value) ? value.filter((entry) => num(entry) !== null && entry > 0) : null);
+  const deviceZones = {
+    maxHeartRate: positive(target[1]) ?? positive(zoneInfo[11]),
+    restingHeartRate: positive(zoneInfo[12]) ?? positive(user?.[8]),
+    thresholdHeartRate: positive(target[2]) ?? positive(zoneInfo[13]),
+    ftp: positive(target[3]) ?? positive(zoneInfo[15]) ?? positive(session?.[45]),
+    heartRateBasis: HR_ZONE_CALC[target[5] ?? zoneInfo[10]] ?? null,
+    heartRateBoundaries: boundaries(zoneInfo[6]),
+    powerBoundaries: boundaries(zoneInfo[9]),
+  };
+  const hasDeviceZones = Object.values(deviceZones).some((value) => value !== null && !(Array.isArray(value) && !value.length));
+
   return {
     startTime: new Date((base + FIT_EPOCH_OFFSET) * 1000),
     fileKey: [fileId[1] ?? 'x', fileId[3] ?? fileId[2] ?? 'x', timeCreated ?? base].join('-'),
@@ -303,10 +330,47 @@ export function readRampActivity(bytes) {
     weightKg: scaled(user?.[4], 10),
     sex: gender === 1 ? 'male' : gender === 0 ? 'female' : null,
     thresholdPower: num(session?.[45]),
+    deviceZones: hasDeviceZones ? deviceZones : null,
+    beats: readBeats(get(MESG.hrv), rel),
     session: session ? {
       maxHeartRate: num(session[17]),
       maxPower: num(session[21]),
       maxCadence: num(session[19]),
     } : null,
   };
+}
+
+/**
+ * RR-Intervalle aus den hrv-Nachrichten (Feld 0, s mit Skala 1000, 1-5 Werte je Nachricht), mit dem
+ * Zeitpunkt jedes Schlags in s relativ zum ersten Messpunkt: [{ t, rr }] oder null ohne RR-Daten.
+ * Die Nachrichten haben keinen eigenen Zeitstempel. Der letzte Schlag einer Nachricht liegt auf dem
+ * Zeitstempel des Messpunkts davor, die frueheren rueckwaerts aufaddiert. Passt die fortlaufende Summe
+ * der Intervalle bis auf 1,5 s dazu, gilt sie (glatter); groessere Abweichungen sind Luecken.
+ */
+function readBeats(messages, rel) {
+  const beats = [];
+  for (const message of messages) {
+    const raw = message[0];
+    const intervals = (Array.isArray(raw) ? raw : [raw])
+      .filter((value) => num(value) !== null && value > 0)
+      .map((value) => value / 1000);
+    if (!intervals.length || num(message.precedingTimestamp) === null) {
+      continue;
+    }
+    const anchored = [];
+    let time = rel(message.precedingTimestamp);
+    for (let index = intervals.length - 1; index >= 0; index--) {
+      anchored[index] = time;
+      time -= intervals[index];
+    }
+    intervals.forEach((rr, index) => {
+      const previous = beats[beats.length - 1];
+      const continued = previous ? previous.t + rr : null;
+      const t = continued !== null && Math.abs(continued - anchored[index]) <= 1.5 ? continued : anchored[index];
+      if (!previous || t > previous.t) {
+        beats.push({ t, rr });
+      }
+    });
+  }
+  return beats.length ? beats : null;
 }

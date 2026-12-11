@@ -10,14 +10,29 @@
 // models.js, protocol.js, power-analysis.js, detect.js und result.js.
 
 import { gunzipSync, unzipSync } from 'https://esm.sh/fflate@0.8.2';
-import { initTooltips, registerHelp } from '../tooltips.js?v=19';
-import { COMPLETE_TOLERANCE_SECONDS, DEFAULT_PROTOCOL, MIN_ATTEMPT_SECONDS, detectProtocol, lastStageFromWindow } from './detect.js?v=19';
-import { readRampActivity } from './fit-decode.js?v=19';
-import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=19';
-import { trailingMeanSeries } from './power-analysis.js?v=19';
-import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=19';
-import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=19';
-import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=19';
+import { initTooltips, registerHelp } from '../tooltips.js?v=20';
+import { COMPLETE_TOLERANCE_SECONDS, DEFAULT_PROTOCOL, MIN_ATTEMPT_SECONDS, detectProtocol, lastStageFromWindow } from './detect.js?v=20';
+import { readRampActivity } from './fit-decode.js?v=20';
+import { DEFAULT_FTP20_FACTOR, DEFAULT_FTP_FACTOR, FTP_SENSITIVITY_FACTORS, MODEL_VERSION, roundHalfUp } from './models.js?v=20';
+import { meanOver, trailingMeanSeries } from './power-analysis.js?v=20';
+import { ALPHA1_VT1, ALPHA1_VT2, HRV_VERSION, WINDOW_SECONDS, analyzeHrv, threeZones } from './hrv.js?v=20';
+import { CUSTOM_PRESET, PRESETS, findPreset, presetFor } from './protocol.js?v=20';
+import { HELP_RAMP, LANG, LOCALE, MODEL_DOCS, t } from './ramp-i18n.js?v=20';
+import { HEART_RATE_AFTER_SECONDS, buildExport, evaluateParticipant, measureActivity, normalizeFactors } from './result.js?v=20';
+import {
+  COGGAN_LEVELS,
+  FIVE_ZONE_LOWER,
+  FRIEL_ZONES,
+  HEART_RATE_BASES,
+  ZONES_VERSION,
+  availableHeartRateBases,
+  checkHeartRateInputs,
+  garminHeartRateZones,
+  heartRateZonesByMax,
+  heartRateZonesByReserve,
+  heartRateZonesByThreshold,
+  powerZones,
+} from './zones.js?v=20';
 
 const APP_VERSION = new URL(import.meta.url).searchParams.get('v') ?? 'dev';
 const TRACK_COLORS = ['#4de1c1', '#78a6ff', '#ff9f5c', '#f4d35e', '#d6a7ff', '#ff8fa3'];
@@ -26,7 +41,8 @@ const MAX_PARTICIPANTS = TRACK_COLORS.length;
 const INITIAL_PARTICIPANTS = 2;
 
 const PROTOCOL_FIELDS = ['startPower', 'increment', 'stageSeconds', 'lastStagePower', 'lastStageSeconds'];
-const NUMBER_FIELDS = ['weight', ...PROTOCOL_FIELDS];
+const HEART_RATE_FIELDS = ['maxHeartRate', 'restingHeartRate', 'thresholdHeartRate'];
+const NUMBER_FIELDS = ['weight', ...PROTOCOL_FIELDS, ...HEART_RATE_FIELDS];
 const WINDOW_FIELDS = ['testStart', 'testEnd'];
 const STATUS_FIELDS = [...NUMBER_FIELDS, 'sex', ...WINDOW_FIELDS];
 
@@ -47,6 +63,7 @@ const state = {
   detailId: null,
   overlayChart: null,
   detailChart: null,
+  hrvChart: null,
   chartFrame: 0,
 };
 
@@ -71,6 +88,23 @@ const el = {
   detailChart: $('detailChart'),
   detailWrap: $('detailWrap'),
   modelDocs: $('modelDocs'),
+  zonesPanel: $('zonesPanel'),
+  powerZonesTable: $('powerZonesTable'),
+  heartRateZonesTable: $('heartRateZonesTable'),
+  zoneModelsTable: $('zoneModelsTable'),
+  zonesNote: $('zonesNote'),
+  hrvTable: $('hrvTable'),
+  hrvChartWrap: $('hrvChartWrap'),
+  hrvChart: $('hrvChart'),
+  hrvNote: $('hrvNote'),
+  garminDialog: $('garminDialog'),
+  garminTitle: $('garminTitle'),
+  garminText: $('garminText'),
+  garminStatus: $('garminStatus'),
+  garminShare: $('garminShare'),
+  garminCopy: $('garminCopy'),
+  garminMail: $('garminMail'),
+  garminClose: $('garminClose'),
 };
 
 init();
@@ -94,6 +128,8 @@ function init() {
     state.detailId = Number(el.detailSelect.value);
     scheduleCharts();
   });
+  bindGarminDialog();
+  bindHrvActions();
   for (let index = 0; index < INITIAL_PARTICIPANTS; index++) {
     addParticipant();
   }
@@ -136,6 +172,10 @@ function defaultValues() {
     lastStageSeconds: null,
     testStart: null,
     testEnd: null,
+    maxHeartRate: null,
+    restingHeartRate: null,
+    thresholdHeartRate: null,
+    hrZoneBasis: 'max',
   };
 }
 
@@ -184,7 +224,7 @@ function buildCard(participant) {
   const pick = (role) => card.querySelector(`[data-role="${role}"]`);
   participant.el = { card };
   for (const role of ['kicker', 'name', 'color', 'status', 'remove', 'file', 'meta', 'messages', 'details', 'detailsSummary',
-    'facts', 'preset', 'sex', ...NUMBER_FIELDS, ...WINDOW_FIELDS]) {
+    'facts', 'preset', 'sex', 'hrZoneBasis', ...NUMBER_FIELDS, ...WINDOW_FIELDS]) {
     participant.el[role] = pick(role);
   }
   participant.el.labels = Object.fromEntries(STATUS_FIELDS.map((field) => [field, card.querySelector(`[data-field="${field}"]`)]));
@@ -196,6 +236,8 @@ function buildCard(participant) {
 
   participant.el.preset.innerHTML = [...PRESETS.map((preset) => `<option value="${preset.id}">${preset.id}</option>`),
     `<option value="${CUSTOM_PRESET}">${escapeHtml(t('preset.custom'))}</option>`].join('');
+  participant.el.hrZoneBasis.innerHTML = HEART_RATE_BASES
+    .map((basis) => `<option value="${basis}">${escapeHtml(t(`zones.basis.${basis}`))}</option>`).join('');
   participant.el.color.value = participant.color;
   writeInputs(participant);
   el.cards.appendChild(card);
@@ -229,7 +271,7 @@ function bindCard(participant) {
         nodes.preset.value = presetFor(participant.values);
         applyProtocolToLastStage(participant);
       }
-      if (field === 'weight') {
+      if (field === 'weight' || HEART_RATE_FIELDS.includes(field)) {
         rememberAthlete(participant);
       }
       refresh();
@@ -237,6 +279,11 @@ function bindCard(participant) {
   }
   nodes.sex.addEventListener('change', () => {
     participant.values.sex = nodes.sex.value;
+    rememberAthlete(participant);
+    refresh();
+  });
+  nodes.hrZoneBasis.addEventListener('change', () => {
+    participant.values.hrZoneBasis = nodes.hrZoneBasis.value;
     rememberAthlete(participant);
     refresh();
   });
@@ -321,11 +368,13 @@ function writeInputs(participant, fields = [...NUMBER_FIELDS, ...WINDOW_FIELDS, 
       nodes[field].value = Number.isFinite(values[field]) ? formatClock(values[field]) : '';
     } else {
       const value = values[field];
+      const decimals = HEART_RATE_FIELDS.includes(field) ? 0 : field === 'lastStageSeconds' || field === 'weight' ? 1 : 2;
       nodes[field].value = Number.isFinite(value)
-        ? String(roundHalfUp(value, field === 'lastStageSeconds' || field === 'weight' ? 1 : 2)).replace('.', DECIMAL_SEPARATOR)
+        ? String(roundHalfUp(value, decimals)).replace('.', DECIMAL_SEPARATOR)
         : '';
     }
   }
+  nodes.hrZoneBasis.value = values.hrZoneBasis;
   nodes.preset.value = presetFor(values);
   nodes.name.value = participant.name;
 }
@@ -362,6 +411,10 @@ async function loadFile(participant, file) {
       lastStageSeconds: detection.lastStageSeconds,
       testStart: detection.testStart,
       testEnd: detection.testEnd,
+      // Max. HF aus dem Test (plausibel gefiltert); Ruhe- und Schwellen-HF nur, wenn das Geraet sie mitschreibt.
+      maxHeartRate: measureActivity(activity, { testStart: detection.testStart, testEnd: detection.testEnd }).maxHeartRate,
+      restingHeartRate: activity.deviceZones?.restingHeartRate ?? null,
+      thresholdHeartRate: activity.deviceZones?.thresholdHeartRate ?? null,
     };
     participant.detected = detected;
     const values = participant.values;
@@ -370,7 +423,7 @@ async function loadFile(participant, file) {
     for (const [field, value] of Object.entries(detected)) {
       if (value !== null && value !== undefined) {
         values[field] = value;
-      } else if (['lastStagePower', 'lastStageSeconds', ...WINDOW_FIELDS].includes(field)) {
+      } else if (['lastStagePower', 'lastStageSeconds', 'maxHeartRate', ...WINDOW_FIELDS].includes(field)) {
         values[field] = null;
       }
     }
@@ -390,6 +443,15 @@ async function loadFile(participant, file) {
       if (remembered.sex && remembered.sex !== 'unspecified') {
         values.sex = remembered.sex;
         participant.restored = true;
+      }
+      for (const field of ['restingHeartRate', 'thresholdHeartRate']) {
+        if (Number.isFinite(remembered[field]) && (values[field] === null || values[field] === detected[field])) {
+          values[field] = remembered[field];
+          participant.restored = true;
+        }
+      }
+      if (HEART_RATE_BASES.includes(remembered.hrZoneBasis)) {
+        values.hrZoneBasis = remembered.hrZoneBasis;
       }
     }
     if (state.detailId === null || !state.participants.some((entry) => entry.id === state.detailId && entry.file)) {
@@ -607,6 +669,9 @@ function rememberAthlete(participant) {
     name: participant.name.trim(),
     weight: Number.isFinite(participant.values.weight) ? participant.values.weight : null,
     sex: participant.values.sex,
+    restingHeartRate: Number.isFinite(participant.values.restingHeartRate) ? participant.values.restingHeartRate : null,
+    thresholdHeartRate: Number.isFinite(participant.values.thresholdHeartRate) ? participant.values.thresholdHeartRate : null,
+    hrZoneBasis: participant.values.hrZoneBasis,
     savedAt: new Date().toISOString(),
   };
   writeStore(STORE_ATHLETES, store);
@@ -634,8 +699,17 @@ function saveSettings() {
 // ------------------------------------------------------------------ Rechnen und Anzeigen
 
 function evaluate(participant) {
-  const { values, file } = participant;
+  const { values, file, detected } = participant;
   participant.measured = file ? measureActivity(file.activity, { testStart: values.testStart, testEnd: values.testEnd }) : null;
+  // Max. HF folgt dem Testfenster, solange sie nicht von Hand ueberschrieben wurde.
+  const measuredMax = participant.measured?.maxHeartRate ?? null;
+  if (file && values.maxHeartRate === detected.maxHeartRate && measuredMax !== detected.maxHeartRate) {
+    detected.maxHeartRate = measuredMax;
+    values.maxHeartRate = measuredMax;
+    if (document.activeElement !== participant.el.maxHeartRate) {
+      writeInputs(participant, ['maxHeartRate']);
+    }
+  }
   participant.result = evaluateParticipant({
     startPower: values.startPower,
     increment: values.increment,
@@ -645,6 +719,95 @@ function evaluate(participant) {
     bodyWeight: values.weight,
     sex: values.sex,
   }, participant.measured, factors());
+  participant.hrv = computeHrv(participant);
+  participant.zones = computeZones(participant);
+}
+
+// Zonen eines Teilnehmers: Leistung aus der FTP der gewaehlten Basis, HF nach der gewaehlten Basis
+// (faellt auf % max. HF zurueck, wenn der dafuer noetige Wert fehlt), alle Modelle fuer die Detailtabelle.
+function computeZones(participant) {
+  const { values, file } = participant;
+  const raw = Object.fromEntries(HEART_RATE_FIELDS.map((field) => [field, values[field]]));
+  const notes = checkHeartRateInputs(raw);
+  const rejected = new Set(notes.filter((note) => note.key.startsWith('zones.err.'))
+    .map((note) => note.key.replace('zones.err.', '')));
+  const inputs = Object.fromEntries(HEART_RATE_FIELDS.map((field) =>
+    [field, Number.isFinite(values[field]) && !rejected.has(field) ? values[field] : null]));
+
+  const available = availableHeartRateBases(inputs);
+  let basis = values.hrZoneBasis;
+  if (!available.includes(basis)) {
+    if (basis !== 'max') {
+      notes.push({ key: 'zones.info.basisFallback', params: { basis: t(`zones.basis.${basis}`) } });
+    }
+    basis = available.includes('max') ? 'max' : available[0] ?? null;
+  }
+
+  const ftpBasis = participant.result ? basisFor(participant, 'ftp') : null;
+  const ftp = ftpBasis?.values.ftp ?? null;
+  return {
+    ftp,
+    ftpTag: ftpBasis?.tag ?? null,
+    power: powerZones(ftp),
+    heartRate: basis ? { basis, zones: garminHeartRateZones({ basis, ...inputs }) } : null,
+    available,
+    inputs,
+    models: {
+      max: heartRateZonesByMax(inputs.maxHeartRate),
+      reserve: heartRateZonesByReserve(inputs.maxHeartRate, inputs.restingHeartRate),
+      threshold: heartRateZonesByThreshold(inputs.thresholdHeartRate, inputs.maxHeartRate),
+    },
+    device: file?.activity.deviceZones ?? null,
+    notes,
+  };
+}
+
+// DFA-alpha1 nur, wenn die Datei RR-Daten hat; neu gerechnet nur, wenn sich das Testfenster aendert.
+function computeHrv(participant) {
+  const { file, values, measured } = participant;
+  const beats = file?.activity.beats;
+  if (!beats) {
+    return null;
+  }
+  const key = `${values.testStart}|${values.testEnd}`;
+  if (participant.hrvCache?.key === key) {
+    return participant.hrvCache.value;
+  }
+  const { records, pauses } = file.activity;
+  const half = WINDOW_SECONDS / 2;
+  const value = analyzeHrv(beats, {
+    from: measured?.window?.start,
+    to: measured?.window?.end,
+    powerAt: measured?.hasPower ? (t) => meanOver(records, t - half, t + half, { pauses }) : null,
+  });
+  participant.hrvCache = { key, value };
+  return value;
+}
+
+/** Schwellen und Drei-Zonen-Modell aus der HRV-Auswertung, fuer Tabelle, Garmin-Text und Export. */
+function hrvSummary(participant) {
+  const hrv = participant.hrv;
+  if (!hrv) {
+    return null;
+  }
+  const pick = (result, name) => (result?.[name] ? result[name] : null);
+  const vt1HeartRate = pick(hrv.heartRate, 'vt1');
+  const vt2HeartRate = pick(hrv.heartRate, 'vt2');
+  const vt1Power = pick(hrv.power, 'vt1');
+  const vt2Power = pick(hrv.power, 'vt2');
+  const maxHeartRate = participant.zones?.inputs.maxHeartRate ?? null;
+  return {
+    vt1HeartRate,
+    vt2HeartRate,
+    vt1Power,
+    vt2Power,
+    heartRateZones: threeZones(vt1HeartRate?.value, vt2HeartRate?.value, { top: maxHeartRate }),
+    powerZones: threeZones(vt1Power?.value, vt2Power?.value, { bottom: 0 }),
+  };
+}
+
+function hasZones(participant) {
+  return Boolean(participant.zones?.power || participant.zones?.heartRate);
 }
 
 function refresh() {
@@ -660,6 +823,7 @@ function refresh() {
   el.cards.style.setProperty('--file-columns', String(count <= 3 ? count : count === 4 ? 2 : 3));
   syncSwitches();
   renderResults();
+  renderZones();
   scheduleCharts();
 }
 
@@ -711,6 +875,11 @@ function renderCard(participant) {
         escapeHtml(t('field.reset'))}" aria-label="${escapeHtml(t('field.reset'))}">↺</button>` : '';
   }
 
+  // HF-Basen ohne die noetigen Werte sind nicht waehlbar (die gewaehlte bleibt sichtbar, mit Hinweis).
+  for (const option of nodes.hrZoneBasis.options) {
+    option.disabled = !(participant.zones?.available ?? ['max']).includes(option.value) && option.value !== participant.values.hrZoneBasis;
+  }
+
   renderMessages(participant);
   renderFacts(participant);
 }
@@ -753,6 +922,10 @@ function renderMessages(participant) {
       items.push({ type: 'info', text: t('info.noHeartRate') });
     }
   }
+  for (const note of participant.zones?.notes ?? []) {
+    const type = note.key.startsWith('zones.err.') ? 'error' : note.key.startsWith('zones.warn.') ? 'warn' : 'info';
+    items.push({ type, text: t(note.key, note.params) });
+  }
   if (participant.restored) {
     items.push({ type: 'info', text: t('info.restored') });
   }
@@ -792,6 +965,8 @@ function renderFacts(participant) {
     [t('facts.maxHeartRate', { seconds: HEART_RATE_AFTER_SECONDS }), Number.isFinite(measured?.maxHeartRate) ? `${measured.maxHeartRate} bpm` : '—'],
     [t('facts.maxCadence'), Number.isFinite(measured?.maxCadence) ? `${measured.maxCadence} rpm` : '—'],
     [t('facts.weight'), Number.isFinite(activity.weightKg) ? `${formatNumber(activity.weightKg, 1)} kg` : t('facts.notInFile')],
+    [t('facts.rr'), activity.beats ? t('hrv.data', { beats: activity.beats.length,
+      artifacts: formatNumber((participant.hrv?.artifactShare ?? 0) * 100, 1) }) : t('facts.notInFile')],
   ];
   participant.el.facts.innerHTML = rows
     .map(([label, value]) => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`)
@@ -969,6 +1144,326 @@ function renderResults() {
   el.resultsNote.innerHTML = notes.map((note) => `<span>${escapeHtml(note)}</span>`).join(' ');
 }
 
+// ------------------------------------------------------------------ Trainingszonen
+
+/** "146–197 W", "bis 145 W", "ab 393 W" */
+function formatRange(zone, unit) {
+  if (!zone) {
+    return null;
+  }
+  const value = (number) => formatNumber(number, 0);
+  const text = zone.from === null ? t('zones.to', { value: value(zone.to) })
+    : zone.to === null ? t('zones.from', { value: value(zone.from) })
+      : `${value(zone.from)}–${value(zone.to)}`;
+  return `${text} ${unit}`;
+}
+
+const percentLabel = (share) => `${formatNumber(share * 100, 0)} %`;
+
+/** Prozentbereich einer Zone aus ihrer Untergrenze und der naechsten: "56–75 %", "bis 55 %", "ab 151 %". */
+function percentRange(lower, nextLower) {
+  if (nextLower === undefined || nextLower === null) {
+    return t('zones.from', { value: percentLabel(lower) });
+  }
+  const upper = formatNumber((nextLower - 0.01) * 100, 0);
+  return !lower ? t('zones.to', { value: `${upper} %` }) : `${formatNumber(lower * 100, 0)}–${upper} %`;
+}
+
+function zoneTable(columns, rows, headLabel) {
+  const header = columns.map((participant) =>
+    `<th scope="col" style="color: ${participant.color}">${escapeHtml(displayName(participant))}</th>`).join('');
+  const body = rows.map((row) => (row.section
+    ? `<tr class="ramp-section"><th scope="rowgroup" colspan="${columns.length + 1}">${escapeHtml(row.section)}</th></tr>`
+    : `<tr${row.className ? ` class="${row.className}"` : ''}><th scope="row">${escapeHtml(row.label)}${
+      row.sub ? `<small class="ramp-sub">${escapeHtml(row.sub)}</small>` : ''}</th>${
+      columns.map((participant) => `<td>${row.cell(participant) ?? '—'}</td>`).join('')}</tr>`)).join('');
+  return `<table class="comparison-table ramp-table ramp-zone-table">
+    <thead><tr><th scope="col">${escapeHtml(headLabel)}</th>${header}</tr></thead>
+    <tbody>${body}</tbody></table>`;
+}
+
+const textHtml = (text) => (text === null || text === undefined ? null : escapeHtml(text));
+
+function renderZones() {
+  const columns = state.participants.filter(hasZones);
+  el.zonesPanel.classList.toggle('hidden', !columns.length);
+  if (!columns.length) {
+    return;
+  }
+
+  // Leistung: FTP-Zeile, dann die 7 Coggan-Level mit ihren Prozentgrenzen.
+  const powerRows = [
+    { label: t('zones.row.ftp'), cell: (p) => (p.zones.ftp === null ? null
+      : `${escapeHtml(`${formatNumber(p.zones.ftp, 0)} W`)}${tagHtml({ tag: p.zones.ftpTag, fallback: false })}`) },
+    ...COGGAN_LEVELS.map((level, index) => ({
+      label: `Z${index + 1} ${t(`zones.power.${level.id}`)}`,
+      sub: percentRange(level.lower, COGGAN_LEVELS[index + 1]?.lower),
+      cell: (p) => textHtml(formatRange(p.zones.power?.[index], 'W')),
+    })),
+  ];
+  el.powerZonesTable.innerHTML = zoneTable(columns, powerRows, t('zones.head.zone'));
+
+  // HF: Basis, Bezugswerte, 5 Zonen nach der gewaehlten Basis, Garmin-Knopf.
+  const heartRows = [
+    { label: t('zones.row.basis'), cell: (p) => textHtml(p.zones.heartRate ? t(`zones.basis.${p.zones.heartRate.basis}`) : null) },
+    { label: t('field.maxHeartRate'), cell: (p) => textHtml(bpm(p.zones.inputs.maxHeartRate)) },
+    { label: t('field.restingHeartRate'), cell: (p) => textHtml(bpm(p.zones.inputs.restingHeartRate)) },
+    { label: t('field.thresholdHeartRate'), cell: (p) => textHtml(bpm(p.zones.inputs.thresholdHeartRate)) },
+    ...[0, 1, 2, 3, 4].map((index) => ({
+      label: t('zones.zone', { n: index + 1 }),
+      cell: (p) => textHtml(formatRange(p.zones.heartRate?.zones?.[index], 'bpm')),
+    })),
+    { label: t('zones.row.garmin'), className: 'ramp-garmin-row', cell: (p) =>
+      `<button type="button" class="secondary-button ramp-garmin-button" data-garmin="${p.id}">${escapeHtml(t('zones.garminButton'))}</button>` },
+  ];
+  el.heartRateZonesTable.innerHTML = zoneTable(columns, heartRows, t('zones.head.zone'));
+
+  // Alle HF-Modelle und die Geraetezonen aus der Datei.
+  const fiveZoneRows = (model) => FIVE_ZONE_LOWER.map((share, index) => ({
+    label: t('zones.zone', { n: index + 1 }),
+    sub: percentRange(share, FIVE_ZONE_LOWER[index + 1]),
+    cell: (p) => textHtml(formatRange(p.zones.models[model]?.[index], 'bpm')),
+  }));
+  const device = (read) => (p) => textHtml(p.zones.device ? read(p.zones.device) : null);
+  const modelRows = [
+    { section: t('zones.group.max') },
+    ...fiveZoneRows('max'),
+    { section: t('zones.group.reserve') },
+    ...fiveZoneRows('reserve'),
+    { section: t('zones.group.threshold') },
+    ...FRIEL_ZONES.map((zone, index) => ({
+      label: t('zones.zone', { n: zone.id }),
+      sub: percentRange(zone.lower, FRIEL_ZONES[index + 1]?.lower),
+      cell: (p) => textHtml(formatRange(p.zones.models.threshold?.[index], 'bpm')),
+    })),
+    { section: t('zones.group.device') },
+    { label: t('field.maxHeartRate'), cell: device((zones) => bpm(zones.maxHeartRate)) },
+    { label: t('field.restingHeartRate'), cell: device((zones) => bpm(zones.restingHeartRate)) },
+    { label: t('field.thresholdHeartRate'), cell: device((zones) => bpm(zones.thresholdHeartRate)) },
+    { label: t('zones.device.ftp'), cell: device((zones) => (zones.ftp ? `${zones.ftp} W` : null)) },
+    { label: t('zones.row.basis'), cell: device((zones) => (zones.heartRateBasis && zones.heartRateBasis !== 'custom'
+      ? t(`zones.basis.${zones.heartRateBasis}`) : zones.heartRateBasis ? t('zones.basis.custom') : null)) },
+    { label: t('zones.device.hrBoundaries'), cell: device((zones) => zones.heartRateBoundaries?.join(' / ') ?? null) },
+    { label: t('zones.device.powerBoundaries'), cell: device((zones) => zones.powerBoundaries?.join(' / ') ?? null) },
+  ];
+  el.zoneModelsTable.innerHTML = zoneTable(columns, modelRows, t('zones.head.model'));
+  el.zonesNote.textContent = t('zones.note');
+  renderHrv(columns);
+}
+
+// ------------------------------------------------------------------ HRV-Schwellen (DFA-alpha1)
+
+function renderHrv(columns) {
+  const withRr = columns.filter((participant) => participant.hrv);
+  el.hrvChartWrap.classList.toggle('hidden', !withRr.length || typeof Chart === 'undefined');
+  if (!withRr.length) {
+    el.hrvTable.innerHTML = '';
+    el.hrvNote.textContent = t('hrv.noData');
+    return;
+  }
+
+  const threshold = (read) => (p) => {
+    const summary = hrvSummary(p);
+    const heart = read(summary, 'HeartRate');
+    const power = read(summary, 'Power');
+    if (!heart && !power) {
+      return p.hrv ? escapeHtml(t('hrv.noThreshold')) : null;
+    }
+    const parts = [heart ? `${formatNumber(heart.value, 0)} bpm` : null, power ? `${formatNumber(power.value, 0)} W` : null].filter(Boolean);
+    const extrapolated = heart?.extrapolated || power?.extrapolated;
+    return `${escapeHtml(parts.join(' · '))}${extrapolated ? ` <span class="ramp-tag fallback">${escapeHtml(t('hrv.extrapolated'))}</span>` : ''}`;
+  };
+  const zone = (index) => (p) => {
+    const summary = hrvSummary(p);
+    const parts = [formatRange(summary?.heartRateZones?.[index], 'bpm'), formatRange(summary?.powerZones?.[index], 'W')].filter(Boolean);
+    return parts.length ? escapeHtml(parts.join(' · ')) : null;
+  };
+  const rows = [
+    { label: t('hrv.row.data'), cell: (p) => textHtml(p.hrv
+      ? t('hrv.data', { beats: p.hrv.beats, artifacts: formatNumber((p.hrv.artifactShare ?? 0) * 100, 1) })
+      : t('hrv.none')) },
+    { label: t('hrv.row.windows'), cell: (p) => textHtml(p.hrv
+      ? t('hrv.windows', { used: p.hrv.windows, rejected: p.hrv.rejectedWindows }) : null) },
+    { label: t('hrv.row.vt1'), sub: `α1 = ${formatNumber(ALPHA1_VT1, 2)}`, cell: threshold((summary, kind) => summary?.[`vt1${kind}`]) },
+    { label: t('hrv.row.vt2'), sub: `α1 = ${formatNumber(ALPHA1_VT2, 2)}`, cell: threshold((summary, kind) => summary?.[`vt2${kind}`]) },
+    { label: t('hrv.row.fit'), cell: (p) => textHtml(p.hrv?.heartRate
+      ? t('hrv.fit', { r2: formatNumber(p.hrv.heartRate.r2, 2), count: p.hrv.heartRate.count }) : null) },
+    { section: t('hrv.group.zones') },
+    { label: t('hrv.zone1'), cell: zone(0) },
+    { label: t('hrv.zone2'), cell: zone(1) },
+    { label: t('hrv.zone3'), cell: zone(2) },
+    { label: t('hrv.row.apply'), className: 'ramp-garmin-row', cell: (p) => (hrvSummary(p)?.vt2HeartRate
+      ? `<button type="button" class="secondary-button ramp-garmin-button" data-hrv-threshold="${p.id}">${escapeHtml(t('hrv.apply'))}</button>`
+      : null) },
+  ];
+  el.hrvTable.innerHTML = zoneTable(columns, rows, t('zones.head.model'));
+  el.hrvNote.textContent = t('hrv.note');
+  renderHrvChart(withRr);
+}
+
+function renderHrvChart(participants) {
+  if (typeof Chart === 'undefined') {
+    return;
+  }
+  const datasets = [];
+  for (const participant of participants) {
+    const points = participant.hrv.points.map((point) => ({ x: point.heartRate, y: point.alpha1 }));
+    datasets.push({
+      type: 'scatter',
+      label: displayName(participant),
+      data: points,
+      borderColor: participant.color,
+      backgroundColor: hexAlpha(participant.color, 0.55),
+      pointRadius: 2.5,
+    });
+    const fit = participant.hrv.heartRate;
+    if (fit && points.length) {
+      const xs = points.map((point) => point.x);
+      const low = Math.min(...xs);
+      const high = Math.max(...xs);
+      datasets.push({
+        type: 'line',
+        label: `${displayName(participant)} – ${t('hrv.regression')}`,
+        data: [low, high].map((x) => ({ x, y: fit.intercept + fit.slope * x })),
+        borderColor: participant.color,
+        borderWidth: 1.6,
+        borderDash: [6, 4],
+        pointRadius: 0,
+      });
+    }
+  }
+  const axis = (title) => ({
+    grid: { color: 'rgba(255, 255, 255, 0.08)' },
+    ticks: { color: '#9fb1c9' },
+    title: { display: true, text: title, color: '#9fb1c9' },
+  });
+  const hlines = [
+    { y: ALPHA1_VT1, color: '#f4d35e', label: `HRVT1 · α1 ${formatNumber(ALPHA1_VT1, 2)}` },
+    { y: ALPHA1_VT2, color: '#ff9f5c', label: `HRVT2 · α1 ${formatNumber(ALPHA1_VT2, 2)}` },
+  ];
+  if (!state.hrvChart) {
+    state.hrvChart = new Chart(el.hrvChart, {
+      type: 'scatter',
+      data: { datasets },
+      plugins: [markerPlugin],
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: false,
+        parsing: false,
+        plugins: {
+          legend: { labels: { color: '#eff5ff', usePointStyle: true, boxHeight: 6 } },
+          tooltip: { callbacks: { label: (item) => `${item.dataset.label}: α1 ${formatNumber(item.parsed.y, 2)} @ ${formatNumber(item.parsed.x, 0)} bpm` } },
+          rampMarkers: { lines: [], bands: [], hlines },
+        },
+        scales: { x: { ...axis(t('hrv.axis.heartRate')), type: 'linear' }, y: { ...axis('DFA-α1'), suggestedMin: 0.2, suggestedMax: 1.4 } },
+      },
+    });
+  } else {
+    state.hrvChart.data.datasets = datasets;
+  }
+  state.hrvChart.update('none');
+}
+
+function bindHrvActions() {
+  el.hrvTable.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-hrv-threshold]');
+    const participant = button && state.participants.find((entry) => entry.id === Number(button.dataset.hrvThreshold));
+    const vt2 = participant && hrvSummary(participant)?.vt2HeartRate;
+    if (!vt2) {
+      return;
+    }
+    participant.values.thresholdHeartRate = Math.round(vt2.value);
+    writeInputs(participant, ['thresholdHeartRate']);
+    rememberAthlete(participant);
+    refresh();
+  });
+}
+
+function bpm(value) {
+  return Number.isFinite(value) ? `${formatNumber(value, 0)} bpm` : null;
+}
+
+// ------------------------------------------------------------------ Garmin-Karte
+
+function bindGarminDialog() {
+  el.heartRateZonesTable.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-garmin]');
+    const participant = button && state.participants.find((entry) => entry.id === Number(button.dataset.garmin));
+    if (participant) {
+      openGarminDialog(participant);
+    }
+  });
+  el.garminShare.classList.toggle('hidden', typeof navigator.share !== 'function');
+  el.garminShare.addEventListener('click', async () => {
+    try {
+      await navigator.share({ title: el.garminTitle.textContent, text: el.garminText.textContent });
+    } catch (error) {
+      // Abgebrochen: nichts zu tun.
+    }
+  });
+  el.garminCopy.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(el.garminText.textContent);
+      el.garminStatus.textContent = t('garmin.copied');
+    } catch (error) {
+      el.garminStatus.textContent = t('garmin.copyFailed');
+    }
+  });
+  el.garminMail.addEventListener('click', () => {
+    const subject = encodeURIComponent(el.garminTitle.textContent);
+    const body = encodeURIComponent(el.garminText.textContent);
+    window.location.href = `mailto:?subject=${subject}&body=${body}`;
+  });
+  el.garminClose.addEventListener('click', () => el.garminDialog.close());
+}
+
+function openGarminDialog(participant) {
+  el.garminTitle.textContent = t('garmin.title', { name: displayName(participant) });
+  el.garminText.textContent = garminText(participant);
+  el.garminStatus.textContent = '';
+  el.garminDialog.showModal();
+}
+
+/** Die Werte in der Reihenfolge, in der Garmin sie abfragt, als Text zum Teilen. */
+function garminText(participant) {
+  const { zones, file } = participant;
+  const none = t('garmin.none');
+  const date = (file?.activity.startTime ?? new Date()).toLocaleDateString(LOCALE, { dateStyle: 'medium' });
+  const lines = [t('garmin.title', { name: displayName(participant) }), t('garmin.subtitle', { date }), ''];
+
+  lines.push(t('garmin.hr'));
+  if (zones.heartRate?.zones) {
+    lines.push(
+      t('garmin.maxHr', { value: bpm(zones.inputs.maxHeartRate) ?? none }),
+      t('garmin.restHr', { value: bpm(zones.inputs.restingHeartRate) ?? none }),
+      t('garmin.lthr', { value: bpm(zones.inputs.thresholdHeartRate) ?? none }),
+      t('garmin.basis', { basis: t(`zones.basis.${zones.heartRate.basis}`) }),
+      ...zones.heartRate.zones.map((zone, index) => t('garmin.zone', { n: index + 1, range: formatRange(zone, 'bpm') })),
+    );
+  } else {
+    lines.push(t('garmin.noHr'));
+  }
+  lines.push('', t('garmin.power'));
+  if (zones.power) {
+    lines.push(
+      t('garmin.ftp', { value: `${formatNumber(zones.ftp, 0)} W`, basis: zones.ftpTag }),
+      ...zones.power.map((zone, index) => t('garmin.zone', { n: index + 1, range: formatRange(zone, 'W') })),
+    );
+  } else {
+    lines.push(t('garmin.noPower'));
+  }
+  const hrv = hrvSummary(participant);
+  if (hrv?.vt1HeartRate && hrv?.vt2HeartRate) {
+    lines.push('', t('garmin.hrv', {
+      vt1: `${formatNumber(hrv.vt1HeartRate.value, 0)} bpm${hrv.vt1Power ? ` / ${formatNumber(hrv.vt1Power.value, 0)} W` : ''}`,
+      vt2: `${formatNumber(hrv.vt2HeartRate.value, 0)} bpm${hrv.vt2Power ? ` / ${formatNumber(hrv.vt2Power.value, 0)} W` : ''}`,
+    }));
+  }
+  lines.push('', t('garmin.where'), '', t('garmin.footer'));
+  return lines.join('\n');
+}
+
 // ------------------------------------------------------------------ Diagramme
 
 const markerPlugin = {
@@ -1010,6 +1505,29 @@ const markerPlugin = {
       }
       ctx.restore();
     });
+    // Waagrechte Bezugslinien (z. B. alpha1 = 0,75 und 0,5).
+    for (const line of options.hlines ?? []) {
+      const y = scales.y.getPixelForValue(line.y);
+      if (y < chartArea.top || y > chartArea.bottom) {
+        continue;
+      }
+      ctx.save();
+      ctx.strokeStyle = line.color;
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.moveTo(chartArea.left, y);
+      ctx.lineTo(chartArea.right, y);
+      ctx.stroke();
+      if (line.label) {
+        ctx.setLineDash([]);
+        ctx.fillStyle = line.color;
+        ctx.font = '12px "IBM Plex Sans", system-ui, sans-serif';
+        ctx.textAlign = 'right';
+        ctx.fillText(line.label, chartArea.right - 6, y - 5);
+      }
+      ctx.restore();
+    }
   },
 };
 
@@ -1283,6 +1801,38 @@ function exportCsv() {
         return Number.isFinite(value) ? roundHalfUp(value, 0) : null;
       })]));
   });
+
+  // Trainingszonen: Bereiche als Text ("146–197"), Einheit in der eigenen Spalte.
+  const rangeText = (zone) => (zone ? formatRange(zone, '').trim() : null);
+  lines.push(line([t('static.zones')]));
+  lines.push(line([t('zones.row.ftp'), 'W', ...columns.map((participant) => participant.zones?.ftp === null || participant.zones?.ftp === undefined
+    ? null : roundHalfUp(participant.zones.ftp, 0))]));
+  COGGAN_LEVELS.forEach((level, index) => {
+    lines.push(line([`Z${index + 1} ${t(`zones.power.${level.id}`)}`, 'W', ...columns.map((participant) => rangeText(participant.zones?.power?.[index]))]));
+  });
+  lines.push(line([t('zones.row.basis'), '', ...columns.map((participant) =>
+    (participant.zones?.heartRate ? t(`zones.basis.${participant.zones.heartRate.basis}`) : null))]));
+  for (const field of HEART_RATE_FIELDS) {
+    lines.push(line([t(`field.${field}`), 'bpm', ...columns.map((participant) => participant.zones?.inputs[field] ?? null)]));
+  }
+  [0, 1, 2, 3, 4].forEach((index) => {
+    lines.push(line([`${t('zones.heartRatePrefix')} ${t('zones.zone', { n: index + 1 })}`, 'bpm',
+      ...columns.map((participant) => rangeText(participant.zones?.heartRate?.zones?.[index]))]));
+  });
+
+  // HRV-Schwellen (DFA-alpha1), nur Werte; hochgerechnete sind mit * markiert.
+  const hrvValue = (name, decimals = 0) => (participant) => {
+    const entry = hrvSummary(participant)?.[name];
+    return entry ? `${roundHalfUp(entry.value, decimals)}${entry.extrapolated ? '*' : ''}` : null;
+  };
+  lines.push(line([t('static.hrvHead')]));
+  lines.push(line([`${t('hrv.row.vt1')} (α1 ${formatNumber(ALPHA1_VT1, 2)})`, 'bpm', ...columns.map(hrvValue('vt1HeartRate'))]));
+  lines.push(line([`${t('hrv.row.vt1')} (α1 ${formatNumber(ALPHA1_VT1, 2)})`, 'W', ...columns.map(hrvValue('vt1Power'))]));
+  lines.push(line([`${t('hrv.row.vt2')} (α1 ${formatNumber(ALPHA1_VT2, 2)})`, 'bpm', ...columns.map(hrvValue('vt2HeartRate'))]));
+  lines.push(line([`${t('hrv.row.vt2')} (α1 ${formatNumber(ALPHA1_VT2, 2)})`, 'W', ...columns.map(hrvValue('vt2Power'))]));
+  lines.push(line(['R²', '', ...columns.map((participant) => (participant.hrv?.heartRate ? roundHalfUp(participant.hrv.heartRate.r2, 2) : null))]));
+  lines.push(line([t('hrv.row.artifacts'), '%', ...columns.map((participant) => (participant.hrv
+    ? roundHalfUp((participant.hrv.artifactShare ?? 0) * 100, 1) : null))]));
   download(`﻿${lines.join('\r\n')}\r\n`, 'text/csv;charset=utf-8', `${t('csv.fileName')}-${dateStamp()}.csv`);
 }
 
@@ -1311,6 +1861,28 @@ function exportJson() {
         ftpBasis: basisFor(participant, 'ftp')?.tag ?? null,
         vo2Basis: basisFor(participant, 'vo2')?.tag ?? null,
       },
+      zones: participant.zones ? {
+        version: ZONES_VERSION,
+        ftp: participant.zones.ftp,
+        ftpBasis: participant.zones.ftpTag,
+        power: participant.zones.power,
+        heartRate: participant.zones.heartRate,
+        heartRateInputs: participant.zones.inputs,
+        models: participant.zones.models,
+        device: participant.zones.device,
+      } : null,
+      hrv: participant.hrv ? {
+        version: HRV_VERSION,
+        method: 'DFA-alpha1, 120 s windows every 5 s, box sizes 4-16, artefact correction 20 % from local median, windows > 5 % artefacts rejected',
+        beats: participant.hrv.beats,
+        artifactShare: participant.hrv.artifactShare,
+        windows: participant.hrv.windows,
+        rejectedWindows: participant.hrv.rejectedWindows,
+        heartRate: participant.hrv.heartRate,
+        power: participant.hrv.power,
+        threeZones: hrvSummary(participant),
+        points: participant.hrv.points,
+      } : null,
     })),
   });
   download(JSON.stringify(data, null, 2), 'application/json', `${t('csv.fileName')}-${dateStamp()}.json`);

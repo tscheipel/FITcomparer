@@ -301,6 +301,62 @@
   line-height: 1.6;
 }
 
+/* ------------------------------ Trainingszonen ------------------------------ */
+
+.ramp-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 18px 0 0;
+  color: var(--text);
+  font: 600 0.86rem "Sora", system-ui, sans-serif;
+}
+
+.ramp-zones .comparison-subhead {
+  margin-top: 4px;
+}
+
+.ramp-zones-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 22px !important;
+}
+
+.ramp-zone-table th[scope="row"] .ramp-sub {
+  font-size: 0.7rem;
+}
+
+.ramp-garmin-row td {
+  padding-top: 10px;
+}
+
+.ramp-garmin-button {
+  padding: 8px 12px;
+  font-size: 0.85rem;
+}
+
+.ramp-garmin-dialog {
+  width: min(560px, 94vw);
+}
+
+.ramp-garmin-text {
+  max-height: 50vh;
+  overflow: auto;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text);
+  font: 0.85rem/1.55 "IBM Plex Sans", system-ui, sans-serif;
+  white-space: pre-wrap;
+}
+
+.ramp-garmin-actions {
+  flex-wrap: wrap;
+}
+
 /* ------------------------------ Diagramme ------------------------------ */
 
 .ramp-detail-head {
@@ -403,4 +459,10 @@
   .ramp-model-grid {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+/* DFA-alpha1 ueber der Herzfrequenz */
+.ramp-hrv-chart {
+  height: 320px;
+  margin-top: 12px;
 }

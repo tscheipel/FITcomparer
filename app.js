@@ -7,8 +7,8 @@
 
 import FitParser from 'https://esm.sh/fit-file-parser@3.0.2';
 import { gunzipSync, unzipSync } from 'https://esm.sh/fflate@0.8.2';
-import { LOCALE, t } from './i18n.js?v=19';
-import { initTooltips } from './tooltips.js?v=19';
+import { LOCALE, t } from './i18n.js?v=20';
+import { initTooltips } from './tooltips.js?v=20';
 import {
   ASPECTS,
   AUTO_VIEW,
@@ -22,7 +22,7 @@ import {
   setViewZoom,
   viewFromLatLngBounds,
   zoomView,
-} from './video-export.js?v=19';
+} from './video-export.js?v=20';
 import {
   applyFinish,
   buildCourse,
@@ -33,7 +33,7 @@ import {
   matchTrack,
   snapToCourse,
   timeWhenAtKm,
-} from './course-gap.js?v=19';
+} from './course-gap.js?v=20';
 
 const METRICS = [
   { key: 'heartRate', label: t('metric.hr'), unit: 'bpm', color: '#ff9f5c' },

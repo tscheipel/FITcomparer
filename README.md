@@ -34,6 +34,8 @@ Eine eigene Seite, unabhängig vom Aktivitätsvergleich: **[ramptest.html](https
 
 - **Protokollerkennung** aus den Workout-Stufen der FIT-Datei (Sollleistung je Stufe, gegen die Ist-Leistung geprüft), sonst aus den Runden, sonst als Treppe aus dem Leistungsverlauf. Dateien ganz ohne Leistung (Uhr allein) nehmen die Testrunde als Fenster und rechnen die letzte Stufe aus dem gewählten Protokoll. Das Testende wird am Leistungsabfall bestimmt, nicht nur am Rundenende. Alles Erkannte lässt sich überschreiben.
 - **MAP nominal** (ZwiftHacks) und **P60 gemessen** (beste zeitgewichtete 60 s im Testfenster, ohne Fenster über Lücken oder Pausen), dazu P300, Maxima, FTP (ZwiftHacks bzw. TrainerRoad), 20-min-Ziel und **VO₂max** nach Hawley & Noakes, ACSM, FRIEND und Jurov, nebeneinander und mit Modellstreuung.
+- **Trainingszonen:** Leistung nach Coggan aus der FTP, Herzfrequenz nach % max. HF, % HF-Reserve (Karvonen) oder % Schwellen-HF (Friel), dazu die Zonen, die das Gerät in die FIT-Datei geschrieben hat. „Für Garmin“ fasst die Werte in Garmins Eingabe-Reihenfolge zusammen, zum Teilen, Kopieren oder per Mail.
+- **Individuelle Schwellen aus der HRV (DFA-α1):** Enthält die FIT-Datei RR-Intervalle (Brustgurt, am Garmin-Gerät „Log HRV“ aktiv), werden HRVT1 (α1 = 0,75, ≈ VT1) und HRVT2 (α1 = 0,5, ≈ VT2) in HF und Watt geschätzt, dazu drei Zonen nach Seiler.
 - Diagramme aller Teilnehmer ab Teststart und je Teilnehmer im Detail, Export als CSV und JSON (mit Eingaben, Faktoren und Modellversion).
 
 Die Rechnung liegt in reinen Modulen unter `ramp/` (`models.js`, `protocol.js`, `power-analysis.js`, `detect.js`, `result.js`, eigener FIT-Decoder `fit-decode.js`). Tests ohne Installation, nur mit Node:

@@ -13,8 +13,8 @@
 //   4. ohne Leistungsdaten: eine Runde als Testfenster, Stufen aus dem gewaehlten Protokoll (source 'lap')
 // Alles, was hier erkannt wird, ist ein Vorschlag; die Oberflaeche laesst jeden Wert ueberschreiben.
 
-import { bestRollingMean, findGaps, findLoadEnd, meanOver, resampleSeconds } from './power-analysis.js?v=19';
-import { PRESETS } from './protocol.js?v=19';
+import { bestRollingMean, findGaps, findLoadEnd, meanOver, resampleSeconds } from './power-analysis.js?v=20';
+import { PRESETS } from './protocol.js?v=20';
 
 /** Eine Stufe gilt als begonnen, wenn darin mindestens so lange Last anlag (s). */
 export const MIN_ATTEMPT_SECONDS = 2;

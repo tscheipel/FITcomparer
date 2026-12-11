@@ -66,17 +66,17 @@
   ]
 }
   </script>
-  <script src="../lang.js?v=19"></script>
+  <script src="../lang.js?v=20"></script>
   <!--/lang:head-->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="icon" href="../favicon.svg?v=19" type="image/svg+xml">
-  <link rel="icon" href="../favicon-32.png?v=19" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=19">
+  <link rel="icon" href="../favicon.svg?v=20" type="image/svg+xml">
+  <link rel="icon" href="../favicon-32.png?v=20" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png?v=20">
   <meta name="theme-color" content="#07111d">
-  <link rel="stylesheet" href="../styles.css?v=19">
-  <link rel="stylesheet" href="../ramp/ramp.css?v=19">
+  <link rel="stylesheet" href="../styles.css?v=20">
+  <link rel="stylesheet" href="../ramp/ramp.css?v=20">
 </head>
 <body class="ramp-page">
   <div class="backdrop backdrop-a"></div>
@@ -157,6 +157,14 @@
           <label class="ramp-field" data-field="lastStageSeconds"><span><span data-i18n="static.lastStageSeconds">davon absolviert (s)</span> <button type="button" class="help" data-help="rampLastStage">?</button></span><input data-role="lastStageSeconds" type="text" inputmode="decimal" autocomplete="off"></label>
         </div>
 
+        <p class="ramp-subhead"><span data-i18n="static.zonesHead">Herzfrequenz für die Zonen</span> <button type="button" class="help" data-help="rampZoneInputs">?</button></p>
+        <div class="ramp-fields">
+          <label class="ramp-field" data-field="maxHeartRate"><span data-i18n="static.maxHeartRate">Max. HF (bpm)</span><input data-role="maxHeartRate" type="text" inputmode="numeric" autocomplete="off"></label>
+          <label class="ramp-field" data-field="restingHeartRate"><span data-i18n="static.restingHeartRate">Ruhe-HF (bpm)</span><input data-role="restingHeartRate" type="text" inputmode="numeric" autocomplete="off"></label>
+          <label class="ramp-field" data-field="thresholdHeartRate"><span data-i18n="static.thresholdHeartRate">Schwellen-HF (bpm)</span><input data-role="thresholdHeartRate" type="text" inputmode="numeric" autocomplete="off"></label>
+          <label class="ramp-field"><span data-i18n="static.hrZoneBasis">HF-Zonen nach</span><select data-role="hrZoneBasis"></select></label>
+        </div>
+
         <ul class="ramp-messages" data-role="messages"></ul>
 
         <details class="ramp-details hidden" data-role="details">
@@ -205,6 +213,34 @@
       <p class="ramp-note" id="resultsNote"></p>
     </section>
 
+    <section class="panel comparison-card ramp-zones hidden" id="zonesPanel">
+      <div class="section-header">
+        <div>
+          <div class="kicker-row">
+            <p class="card-kicker" data-i18n="static.zones">Trainingszonen</p>
+          </div>
+          <div class="title-row label-row">
+            <h2 class="comparison-title" data-i18n="static.zonesTitle">Zonen je Teilnehmer</h2>
+            <button type="button" class="help" data-help="rampZones">?</button>
+          </div>
+        </div>
+      </div>
+      <p class="comparison-subhead" data-i18n="static.powerZones">Leistung (Coggan, % der FTP)</p>
+      <div class="comparison-scroll" id="powerZonesTable"></div>
+      <p class="comparison-subhead ramp-zones-subhead"><span data-i18n="static.heartRateZones">Herzfrequenz (5 Zonen wie bei Garmin)</span> <button type="button" class="help" data-help="rampGarmin">?</button></p>
+      <div class="comparison-scroll" id="heartRateZonesTable"></div>
+      <details class="comparison-block ramp-sensitivity">
+        <summary class="comparison-subhead" data-i18n="static.zoneModels">Alle HF-Modelle und Gerätezonen</summary>
+        <div class="comparison-scroll" id="zoneModelsTable"></div>
+      </details>
+      <p class="ramp-note" id="zonesNote"></p>
+
+      <p class="comparison-subhead ramp-zones-subhead"><span data-i18n="static.hrvHead">Individuelle Schwellen aus der HRV (DFA-α1)</span> <button type="button" class="help" data-help="rampHrv">?</button></p>
+      <div class="comparison-scroll" id="hrvTable"></div>
+      <div class="chart-wrap ramp-hrv-chart hidden" id="hrvChartWrap"><canvas id="hrvChart"></canvas></div>
+      <p class="ramp-note" id="hrvNote"></p>
+    </section>
+
     <section class="panel chart-card ramp-charts hidden" id="chartPanel">
       <div class="section-header">
         <div>
@@ -246,6 +282,19 @@
     </section>
   </main>
 
+  <dialog class="video-dialog ramp-garmin-dialog" id="garminDialog">
+    <h3 class="video-dialog-title" id="garminTitle">Zonen für Garmin</h3>
+    <p class="video-dialog-note" data-i18n="static.garminNote">Die Werte in dieser Reihenfolge in Garmin Connect oder am Gerät eintragen. Mit „Teilen“ schickst du sie z. B. per Mail oder Messenger an den Teilnehmer.</p>
+    <pre class="ramp-garmin-text" id="garminText"></pre>
+    <p class="video-status" id="garminStatus" aria-live="polite"></p>
+    <div class="video-actions ramp-garmin-actions">
+      <button class="secondary-button" id="garminShare" type="button" data-i18n="static.share">Teilen</button>
+      <button class="secondary-button" id="garminCopy" type="button" data-i18n="static.copy">Kopieren</button>
+      <button class="secondary-button" id="garminMail" type="button" data-i18n="static.mail">Per Mail</button>
+      <button class="primary-button" id="garminClose" type="button" data-i18n="static.close">Schließen</button>
+    </div>
+  </dialog>
+
   <!--lang:about-->
   <section class="about-site">
     <h1>Analyse ramp tests: MAP, FTP and VO₂max</h1>
@@ -267,6 +316,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script type="module" src="../ramp/ramp-app.js?v=19"></script>
+  <script type="module" src="../ramp/ramp-app.js?v=20"></script>
 </body>
 </html>
