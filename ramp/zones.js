@@ -16,7 +16,7 @@
 // die Watt- bzw. bpm-Bereiche lueckenlos sind, wie Garmin sie erwartet. Zone 1 beginnt bei 0 W bzw.
 // bei 50 % der max. HF (Garmins Standard fuer Zone 1).
 
-import { roundHalfUp } from './models.js?v=20';
+import { roundHalfUp } from './models.js?v=21';
 
 export const ZONES_VERSION = '1.0.0';
 

@@ -66,17 +66,17 @@
   ]
 }
   </script>
-  <script src="./lang.js?v=20"></script>
+  <script src="./lang.js?v=21"></script>
   <!--/lang:head-->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Sora:wght@500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="icon" href="./favicon.svg?v=20" type="image/svg+xml">
-  <link rel="icon" href="./favicon-32.png?v=20" sizes="32x32" type="image/png">
-  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=20">
+  <link rel="icon" href="./favicon.svg?v=21" type="image/svg+xml">
+  <link rel="icon" href="./favicon-32.png?v=21" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png?v=21">
   <meta name="theme-color" content="#07111d">
-  <link rel="stylesheet" href="./styles.css?v=20">
-  <link rel="stylesheet" href="./ramp/ramp.css?v=20">
+  <link rel="stylesheet" href="./styles.css?v=21">
+  <link rel="stylesheet" href="./ramp/ramp.css?v=21">
 </head>
 <body class="ramp-page">
   <div class="backdrop backdrop-a"></div>
@@ -213,18 +213,16 @@
       <p class="ramp-note" id="resultsNote"></p>
     </section>
 
-    <section class="panel comparison-card ramp-zones hidden" id="zonesPanel">
-      <div class="section-header">
-        <div>
-          <div class="kicker-row">
-            <p class="card-kicker" data-i18n="static.zones">Trainingszonen</p>
-          </div>
-          <div class="title-row label-row">
+    <details class="panel comparison-card ramp-zones hidden" id="zonesPanel">
+      <summary class="comparison-summary">
+        <span class="comparison-heading">
+          <span class="card-kicker" data-i18n="static.zones">Trainingszonen</span>
+          <span class="title-row label-row">
             <h2 class="comparison-title" data-i18n="static.zonesTitle">Zonen je Teilnehmer</h2>
             <button type="button" class="help" data-help="rampZones">?</button>
-          </div>
-        </div>
-      </div>
+          </span>
+        </span>
+      </summary>
       <p class="comparison-subhead" data-i18n="static.powerZones">Leistung (Coggan, % der FTP)</p>
       <div class="comparison-scroll" id="powerZonesTable"></div>
       <p class="comparison-subhead ramp-zones-subhead"><span data-i18n="static.heartRateZones">Herzfrequenz (5 Zonen wie bei Garmin)</span> <button type="button" class="help" data-help="rampGarmin">?</button></p>
@@ -239,7 +237,7 @@
       <div class="comparison-scroll" id="hrvTable"></div>
       <div class="chart-wrap ramp-hrv-chart hidden" id="hrvChartWrap"><canvas id="hrvChart"></canvas></div>
       <p class="ramp-note" id="hrvNote"></p>
-    </section>
+    </details>
 
     <section class="panel chart-card ramp-charts hidden" id="chartPanel">
       <div class="section-header">
@@ -270,16 +268,18 @@
       </div>
     </section>
 
-    <section class="panel info-card ramp-models">
-      <div class="kicker-row">
-        <p class="card-kicker" data-i18n="static.models">Modelle &amp; Quellen</p>
-      </div>
-      <div class="title-row label-row">
-        <h2 class="comparison-title" data-i18n="static.modelsTitle">Wie gerechnet wird</h2>
-        <button type="button" class="help" data-help="rampModels">?</button>
-      </div>
+    <details class="panel info-card comparison-card ramp-models">
+      <summary class="comparison-summary">
+        <span class="comparison-heading">
+          <span class="card-kicker" data-i18n="static.models">Modelle &amp; Quellen</span>
+          <span class="title-row label-row">
+            <h2 class="comparison-title" data-i18n="static.modelsTitle">Wie gerechnet wird</h2>
+            <button type="button" class="help" data-help="rampModels">?</button>
+          </span>
+        </span>
+      </summary>
       <div id="modelDocs"></div>
-    </section>
+    </details>
   </main>
 
   <dialog class="video-dialog ramp-garmin-dialog" id="garminDialog">
@@ -316,6 +316,6 @@
   </footer>
 
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <script type="module" src="./ramp/ramp-app.js?v=20"></script>
+  <script type="module" src="./ramp/ramp-app.js?v=21"></script>
 </body>
 </html>
